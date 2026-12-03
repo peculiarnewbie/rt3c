@@ -136,7 +136,7 @@
     {
       "status": "todo",
       "id": "F-sidebar-sections",
-      "title": "Sidebar: upstream's sections (pinned, active, working, snoozed, settled) instead of project groups",
+      "title": "Sidebar: upstream's three-line thread cards and status sections",
       "tier": "strong",
       "deps": [],
       "region": "Sidebar",
@@ -151,13 +151,18 @@
         "apps/web/src/components/Sidebar.logic.test.ts",
         "apps/web/src/components/Sidebar.tsx",
         "apps/web/src/components/sidebar/SidebarThreadRow.tsx",
+        "apps/web/src/components/sidebar/sidebarRowLayout.ts",
         "apps/web/src/components/sidebar/SidebarListMarkers.tsx",
+        "apps/web/src/components/ProjectFavicon.tsx",
+        "packages/client-runtime/src/threadRowLayout.ts",
+        "packages/client-runtime/src/threadRowLayout.test.ts",
         "packages/client-runtime/src/state/thread-settled.ts"
       ],
       "accept": [
-        "the parity rig's sidebar case shows the same sections and rows as web (found by UI-000: web groups by status, rt3c by project)",
-        "section logic ported with Sidebar.logic.test.ts's cases as Rust tests",
-        "model gains only the thread fields the sections need (pinned, snoozed, settled override); fixture covers each section"
+        "each thread is upstream's default card (DEFAULT_STORED_LAYOUT in threadRowLayout.ts): top line project icon/monogram + project name + time or status (Working, Done...); middle line the title; bottom line environment (machine icon + label) + PR/terminals + provider logo. Not a one-line row under a project heading (the old F-sidebar look)",
+        "threads fall into upstream's sections (pinned, active, working, snoozed, settled) per Sidebar.logic.ts; ports resolveSidebarRowLayout and the section logic with their .test.ts cases as Rust tests (the default layout only; the layout editor is out of scope)",
+        "model gains only the thread fields these need (environment label and machine kind, provider, pinned/snoozed/settled override, status); fixture covers each section and each status",
+        "the parity rig's sidebar case matches web"
       ]
     },
     {
