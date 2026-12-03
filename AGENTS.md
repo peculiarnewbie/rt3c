@@ -41,8 +41,10 @@ After adding or renaming a feature folder, run `node scripts/sync-features.mjs`.
 
 ## Check your work
 
+Only one Rust build may run on this machine at a time (several agents share it). Run every cargo command under the shared lock: `flock /home/bolt/git/rt3c/target/build.lock cargo …`.
+
 ```sh
-cargo build -p rt3c
+flock /home/bolt/git/rt3c/target/build.lock cargo build -p rt3c
 node scripts/guardrails.mjs --base main      # CARD=<ID> for the scope check
 target/debug/rt3c --list-scenes
 target/debug/rt3c --snap /tmp/out.png --scene <scene> [--size 1280x800]

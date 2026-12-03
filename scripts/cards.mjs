@@ -48,6 +48,9 @@ the root of this worktree.
 ## Setup (once, before building)
 Rune takes many minutes to compile from scratch, so reuse the main checkout's build:
 \`[ -d target ] || cp -r --reflink=auto /home/bolt/git/rt3c/target ./target\`
+Several agents share this machine and only one Rust build may run at a time. Run EVERY cargo command
+(build, check, test, run, clippy) under the shared lock, e.g.
+\`flock /home/bolt/git/rt3c/target/build.lock cargo build -p rt3c\`. Waiting on it is normal.
 
 ## Port this upstream code (T3 Code at ${upstream.slice(0, 10)}, checked out at /home/bolt/git/refs/t3code-upstream)
 ${c.reads.map((r) => `- ${r}`).join("\n")}
