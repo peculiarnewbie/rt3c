@@ -22,7 +22,7 @@ mod header;
 mod icons;
 
 use rune::TextEdit;
-use t3_kernel::{AppState, Feature, Project, ProjectId, Region, Thread, ThreadId, ThreadStatus};
+use t3_kernel::{AppState, Feature, Project, ProjectId, Region, ThreadStatus};
 
 pub const FEATURES: &[Feature] = &[
     Feature {
@@ -99,14 +99,13 @@ fn many_items(s: &mut AppState) {
         };
         s.model.projects.push(project.clone());
         for j in 0..4 {
-            s.model.threads.push(Thread {
-                id: ThreadId(format!("t-many-{i}-{j}")),
-                project: project.id.clone(),
-                title: format!("Investigate the report from service {i:02}, run {j}"),
-                status: ThreadStatus::Idle,
-                updated_at_ms: s.model.now_ms - ((i * 4 + j) as i64) * 60_000,
-                branch: Some(format!("t3/many-{i}-{j}")),
-            });
+            s.model.threads.push(t3_kernel::fixture::thread(
+                &format!("t-many-{i}-{j}"),
+                &project.id.0,
+                &format!("Investigate the report from service {i:02}, run {j}"),
+                ThreadStatus::Idle,
+                (i * 4 + j) as i64,
+            ));
         }
     }
 }
