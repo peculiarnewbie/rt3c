@@ -1,11 +1,38 @@
 //! What the server has told us, shaped for views. Filled from fixtures today and from the live
 //! connection once `t3-wire` lands. Features read it and never write it.
+//!
+//! Per-thread detail (messages, work log, approvals, turn diffs) is the selected thread's only.
+
+mod approval;
+mod approval_text;
+mod diff;
+mod diff_order;
+mod model_search;
+mod provider;
+mod thought;
+mod timeline;
+mod unicode_sets;
+mod work_log;
+
+pub use approval::*;
+pub use approval_text::*;
+pub use diff::*;
+pub use diff_order::{diff_file_tree_positions, order_diff_files_for_review};
+pub use model_search::{SearchableModel, rank_model_search, score_model_search};
+pub use provider::*;
+pub use thought::live_thought_line;
+pub use timeline::{TimelineItem, WorkGroup, WorkShape, timeline};
+pub use work_log::*;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ProjectId(pub String);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ThreadId(pub String);
+
+/// A request the agent made of the user, such as an approval (`RuntimeRequestId`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct RequestId(pub String);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Project {
@@ -80,6 +107,9 @@ pub struct Thread {
     /// The provider driver running the thread (`ProviderDriverKind`), such as `codex`,
     /// `claudeAgent` or `devReplay`.
     pub provider: String,
+    /// The model the thread runs, picked in the composer; `None` uses the default
+    /// ([`Model::selected_model`]).
+    pub model: Option<ModelSelection>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +131,16 @@ pub struct Model {
     pub threads: Vec<Thread>,
     /// Messages of the selected thread only.
     pub messages: Vec<Message>,
+    /// The selected thread's work between messages, in order; [`Model::timeline`] places and
+    /// groups it.
+    pub work_log: Vec<WorkEntry>,
+    /// Approvals the selected thread waits on, oldest first. The composer answers the first.
+    pub approvals: Vec<PendingApproval>,
+    /// The selected thread's turns that changed files, newest first (the diff panel's turn
+    /// list; the first is "Latest turn").
+    pub turn_diffs: Vec<TurnDiff>,
+    /// Every provider the server knows, in the picker's order, disabled ones included.
+    pub providers: Vec<ProviderInstance>,
     /// Wall-clock "now" in Unix ms, fixed in fixtures so snapshots are stable.
     pub now_ms: i64,
 }
@@ -112,6 +152,38 @@ impl Model {
 
     pub fn thread(&self, id: &ThreadId) -> Option<&Thread> {
         self.threads.iter().find(|t| &t.id == id)
+    }
+
+    pub fn provider(&self, id: &ProviderInstanceId) -> Option<&ProviderInstance> {
+        self.providers.iter().find(|p| &p.id == id)
+    }
+
+    /// The model `thread` runs, or for `None` (a new thread's composer) the default: the first
+    /// ready provider's default model, else its first model.
+    pub fn selected_model(
+        &self,
+        thread: Option<&ThreadId>,
+    ) -> Option<(&ProviderInstance, &ProviderModel)> {
+        if let Some(selection) = thread.and_then(|t| self.thread(t)?.model.as_ref()) {
+            let provider = self.provider(&selection.provider)?;
+            return Some((provider, provider.model(&selection.model)?));
+        }
+        let provider = self.providers.iter().find(|p| p.enabled && p.ready)?;
+        let model = provider
+            .models
+            .iter()
+            .find(|m| m.default)
+            .or(provider.models.first())?;
+        Some((provider, model))
+    }
+
+    /// The selected thread's timeline rows; see [`timeline`].
+    pub fn timeline(&self) -> Vec<TimelineItem> {
+        timeline(self)
+    }
+
+    pub fn turn_diff(&self, run: &RunId) -> Option<&TurnDiff> {
+        self.turn_diffs.iter().find(|t| &t.run == run)
     }
 
     pub fn threads_in<'a>(&'a self, project: &'a ProjectId) -> impl Iterator<Item = &'a Thread> {

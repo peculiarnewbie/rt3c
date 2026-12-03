@@ -1,4 +1,4 @@
-use crate::{Intent, Model, Slots, ThreadId};
+use crate::{Intent, Model, RunId, Slots, ThreadId};
 
 /// What a feature's `view` returns: an element tree for its region.
 pub type View = rune::El;
@@ -16,6 +16,17 @@ pub enum Route {
     Gallery,
 }
 
+/// What the diff panel shows: a turn of the selected thread and, optionally, one of its files.
+/// The shell sets it from [`Intent::OpenDiff`], [`Intent::SelectDiffTurn`] and
+/// [`Intent::SelectDiffFile`]; features read it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DiffSelection {
+    /// `None`: the latest turn (`Model::turn_diffs[0]`).
+    pub turn: Option<RunId>,
+    /// The file to scroll to, by [`crate::DiffFile::path`].
+    pub file: Option<String>,
+}
+
 /// The single Rune state type of the app.
 #[derive(Default)]
 pub struct AppState {
@@ -24,6 +35,8 @@ pub struct AppState {
     pub dark: bool,
     pub sidebar_open: bool,
     pub right_panel_open: bool,
+    /// The diff panel's turn and file.
+    pub diff: DiffSelection,
     pub slots: Slots,
     /// Intents queued by handlers this frame; the app runtime drains them in `poll`.
     pub intents: Vec<Intent>,
