@@ -15,7 +15,7 @@ mod view;
 
 use t3_kernel::{AppState, Feature, Region};
 
-pub use logic::{PaletteState, open};
+pub use logic::{PaletteState, close, open};
 
 pub const FEATURES: &[Feature] = &[Feature {
     id: "command-palette",

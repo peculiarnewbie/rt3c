@@ -2,6 +2,7 @@
 
 mod features_gen;
 mod intents;
+mod keybindings;
 mod shell;
 
 use rune::{App, AppSpec};
@@ -46,4 +47,5 @@ pub fn app() -> App<AppState> {
         families: t3_ui::FAMILIES,
         ..AppSpec::new("T3 Code", (1280.0, 800.0), init, shell::view)
     })
+    .on_key_capture(keybindings::capture)
 }
