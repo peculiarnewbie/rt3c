@@ -468,7 +468,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-timeline-markdown",
       "title": "Timeline: markdown in assistant messages",
       "tier": "swarm",
