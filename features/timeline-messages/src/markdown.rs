@@ -14,7 +14,7 @@ use rune_kit::{CodeFrame, Markdown, MarkdownStyle};
 use t3_kernel::AppState;
 use t3_ui::{Palette, palette::over, type_scale};
 
-use crate::icons;
+use t3_ui::icons;
 use crate::MarkdownState;
 
 /// Code cards are `rounded-lg`; `.chat-markdown pre` is `rounded-[0.5rem]` but the frame wins.
@@ -29,22 +29,20 @@ const CODE_HEADER_LEFT: f32 = 12.0;
 const CODE_HEADER_RIGHT: f32 = 6.0;
 const CODE_HEADER_H: f32 = 30.0;
 
-/// `text-2xs` (11 / 16); t3-ui has no token below `XS`, so the header uses `XS`'s 12 pt.
-/// TODO(t3-ui): --text-2xs (0.6875rem, line-height calc(1 / .6875)).
+/// `text-2xs` (11 / 16).
 fn header_font() -> TextStyle {
-    type_scale::XS.lh(16.0)
+    type_scale::TWO_XS
 }
 
 /// `--font-size-code` (13 / 17.875: the frame is `leading-snug`).
-/// TODO(t3-ui): --font-size-code (13px, `leading-snug`).
 fn code_font() -> TextStyle {
-    TextStyle::new(13.0, 400.0).mono().lh(17.9)
+    type_scale::CODE
 }
 
-/// `.chat-markdown` headings: `margin: 1.25rem 0 .5rem`, weight 600, line-height 1.3.
-/// TODO(t3-ui): --text-xl (1.25rem) and --text-lg (1.125rem); t3-ui's scale stops at 16 pt.
-fn heading(size: f32, line_height: f32) -> TextStyle {
-    TextStyle::new(size, 600.0).lh(line_height)
+/// `.chat-markdown` headings: `margin: 1.25rem 0 .5rem`, weight 600, line-height 1.3. The
+/// sizes are `text-xl`, `text-lg`, `text-base`, `text-sm`, … from the type scale.
+fn heading(style: TextStyle, line_height: f32) -> TextStyle {
+    style.lh(line_height)
 }
 
 /// The surface a code card sits on: `bg-secondary` in light, `dark:bg-input/32` with no border
@@ -128,8 +126,7 @@ fn chat_markdown_style(
     ink: Color,
     width: f32,
 ) -> MarkdownStyle {
-    // TODO(t3-ui): --info-foreground (blue-700 light / blue-400 dark); primary is the closest.
-    let link = p.primary;
+    let link = p.info_fg;
     let table_rule = over(surface, p.border, 0.6);
     // `blockquote { border-inline-start: 2px solid color-mix(in srgb, currentcolor 35%, transparent) }`.
     let quote_rule = over(surface, p.fg, 0.35 * ink.a);
@@ -151,10 +148,10 @@ fn chat_markdown_style(
         .heading_margin(2, 20.0, 8.0)
         .heading_margin(3, 20.0, 8.0)
         .heading_margin(4, 20.0, 8.0)
-        .heading_font(1, heading(20.0, 26.0))
-        .heading_font(2, heading(18.0, 23.4))
-        .heading_font(3, heading(16.0, 20.8))
-        .heading_font(4, heading(14.0, 18.2))
+        .heading_font(1, heading(type_scale::XL_SEMIBOLD, 26.0))
+        .heading_font(2, heading(type_scale::LG_SEMIBOLD, 23.4))
+        .heading_font(3, heading(type_scale::BASE_SEMIBOLD, 20.8))
+        .heading_font(4, heading(type_scale::TITLE, 18.2))
         // `.chat-markdown h1..h6 { color: var(--contrast-foreground) }`; h6's muted tone is
         // folded into this because Rune has one heading colour for every level.
         .heading_color(p.fg)
@@ -205,13 +202,12 @@ fn chat_markdown_style(
             over(surface, p.muted_fg, 0.8),
         )
         // Task boxes are the browser's checkbox in the web app, at its default size.
-        // TODO(t3-ui): the native checkbox's checked blue.
         .task_checkbox(
             13.0,
             3.0,
             0.0,
             None,
-            p.primary,
+            p.native_checkbox,
             p.primary_fg,
             Color::TRANSPARENT,
             p.input,

@@ -18,11 +18,9 @@
 //! either: `Model` carries no server config, so both the second button and the "or start without
 //! one" description are drawn, as for the default local server.
 
-mod icons;
-
-use rune::{Color, Cx, El, Shadow, col, icon, row, text};
+use rune::{Cx, El, Shadow, col, icon, row, text};
 use t3_kernel::{AppState, Feature, Region, Route, View};
-use t3_ui::palette::over;
+use t3_ui::icons;
 use t3_ui::primitives::empty::{EmptySize, empty, empty_description, empty_header, empty_title};
 use t3_ui::{Palette, palette, type_scale};
 
@@ -211,11 +209,9 @@ enum Tone {
 fn action_button(p: &Palette, key: &str, label: &str, tone: Tone, mark: &'static rune::Icon) -> El {
     let (fill, border, fg, icon_fg) = match tone {
         Tone::Primary => (p.primary, p.primary, p.primary_fg, p.primary_fg),
-        // TODO(t3-ui): an outline Button variant. Upstream's `border-input bg-popover
-        // dark:bg-input/32`; the dark surface is flattened onto the page's `secondary`
-        // (white/3%) and the light one is `popover`, both with the `input` border.
+        // Upstream's `variant="outline"`: `border-input bg-popover`, dark `bg-input/32`.
         Tone::Outline => (
-            if is_dark(p) { p.secondary } else { p.popover },
+            if p.dark { p.input_32 } else { p.popover },
             p.input,
             p.fg,
             p.muted_fg,
@@ -232,7 +228,7 @@ fn action_button(p: &Palette, key: &str, label: &str, tone: Tone, mark: &'static
         .center_y()
         .gap(4.0)
         .radius(8.0)
-        .focus_ring(2.0, -2.0, p.primary)
+        .focus_ring(2.0, -2.0, p.ring)
         .fill(fill)
         .border(1.0, border)
         .child(icon(mark, 16.0).key(format!("{key}/icon")).color(icon_fg))
@@ -245,31 +241,20 @@ fn action_button(p: &Palette, key: &str, label: &str, tone: Tone, mark: &'static
     button = match tone {
         Tone::Primary => button.box_shadow(Shadow {
             y: 1.0,
-            color: over(fill, Color::WHITE, 0.16),
+            color: p.control_highlight,
             inset: true,
             ..Shadow::default()
         }),
         // Upstream's `before:` inner edge: black/4% at the top in light, white/6% at the bottom
         // in dark.
-        Tone::Outline if is_dark(p) => button.box_shadow(Shadow {
-            y: -1.0,
-            color: over(fill, Color::WHITE, 0.06),
-            inset: true,
-            ..Shadow::default()
-        }),
         Tone::Outline => button.box_shadow(Shadow {
-            y: 1.0,
-            color: over(fill, Color::BLACK, 0.04),
+            y: if p.dark { -1.0 } else { 1.0 },
+            color: if p.dark { p.control_edge } else { p.card_edge },
             inset: true,
             ..Shadow::default()
         }),
     };
     button
-}
-
-/// Whether the palette is the dark theme, read from the card surface both themes define.
-fn is_dark(p: &Palette) -> bool {
-    p.card.luminance() < 0.5
 }
 
 fn home(s: &mut AppState) {

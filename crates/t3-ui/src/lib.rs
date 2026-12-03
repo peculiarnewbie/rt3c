@@ -2,6 +2,7 @@
 //! (the `:root` and `.dark` blocks); primitives mirror `apps/web/src/components/ui/*`.
 //! Features use these and never pick their own colours or font sizes.
 
+pub mod icons;
 pub mod palette;
 pub mod primitives;
 pub mod type_scale;

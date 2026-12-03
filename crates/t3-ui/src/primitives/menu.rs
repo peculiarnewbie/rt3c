@@ -9,12 +9,9 @@
 //! a 4 pt radius. A row highlights with `--accent` under the pointer or arrow keys; Up/Down wrap
 //! through a `menu` focus group, Home/End jump to its ends, Return presses, and Escape dismisses.
 //!
-//! TODO(t3-ui): the glass popover (83.6% `--popover` over a blurred backdrop) and the dark 80%
-//! shadow have no tokens here, and a `Palette` carries no light/dark bit. This draws opaque
-//! `--popover` (the web's no-backdrop-filter fallback) with the light shadow. Separators and the
-//! search underline use `--input`, because the palette's `--border` is flattened onto the black
-//! canvas and disappears on the dark popover. `--destructive-foreground` also has no token, so
-//! destructive rows use `--destructive`.
+//! The glass fill, its shadow and the destructive ink come from the palette (`dropdown_glass`,
+//! `shadow_menu`, `destructive_fg`). Rune has no backdrop filter on this surface yet, so the
+//! fill is the flattened glass without the blur.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -192,7 +189,7 @@ impl<S: 'static> MenuItem<S> {
         let destructive = self.variant == ItemVariant::Destructive;
         let ghost = self.variant == ItemVariant::Ghost;
         let switch = self.kind == Kind::Checkbox && self.checkbox_variant == CheckboxVariant::Switch;
-        let fg = if destructive { p.destructive } else { p.fg };
+        let fg = if destructive { p.destructive_fg } else { p.fg };
         let min_h = match self.density {
             ItemDensity::Default => 28.0,
             ItemDensity::Touch => 40.0,
@@ -288,7 +285,7 @@ impl<S: 'static> MenuItem<S> {
         } else {
             if let Some(i) = self.icon {
                 let mut icon_el = icon(i, 16.0).color(if destructive {
-                    p.destructive
+                    p.destructive_fg
                 } else {
                     p.muted_fg
                 });
@@ -559,11 +556,11 @@ fn build_surface<S: 'static>(
         .focus_group()
         .min_h(0.0)
         .radius(8.0)
-        .fill(p.popover)
+        .fill(p.dropdown_glass)
         // `border: 1px solid color-mix(in srgb, var(--contrast-foreground) 10%, transparent)`
         .border(1.0, over(p.popover, p.fg, 0.10))
         .border_layout()
-        .box_shadow(menu_shadow());
+        .box_shadow(menu_shadow(p));
     if let Some(label) = label {
         surface = surface.label(label);
     }
@@ -599,25 +596,25 @@ fn accent(p: &Palette) -> Color {
     over(p.popover, p.fg, 0.04)
 }
 
-/// The menu's `0 16px 40px -18px rgb(0 0 0 / 55%)` (dark: 18 44 -18 / 80%).
-fn menu_shadow() -> Shadow {
+/// The menu's `0 16px 40px -18px` shadow (dark: 18 44 -18).
+fn menu_shadow(p: &Palette) -> Shadow {
     Shadow {
         x: 0.0,
-        y: 16.0,
-        blur: 40.0,
+        y: if p.dark { 18.0 } else { 16.0 },
+        blur: if p.dark { 44.0 } else { 40.0 },
         spread: -18.0,
-        color: Color::BLACK.alpha(0.55),
+        color: p.shadow_menu,
         inset: false,
     }
 }
 
-/// A `MenuSeparator`: `mx-2 my-1 h-px bg-border` (see the `--input` note at the top).
+/// A `MenuSeparator`: `mx-2 my-1 h-px bg-border`, flattened over the popover card.
 pub fn menu_separator(p: &Palette) -> El {
     el()
         .h(1.0)
         .mx(8.0)
         .my(4.0)
-        .fill(p.input)
+        .fill(p.card_border)
         .role("separator")
         .a11y_hidden()
 }

@@ -12,7 +12,7 @@ use t3_ui::primitives::kbd::{KbdVariant, kbd};
 use t3_ui::{Palette, type_scale};
 
 use crate::SettingsShellState;
-use crate::icons;
+use t3_ui::icons;
 
 pub(crate) struct Item {
     pub title: &'static str,
@@ -34,7 +34,7 @@ const GROUPS: &[Group] = &[
         items: &[
             Item {
                 title: "General",
-                icon: &icons::SETTINGS,
+                icon: &icons::SETTINGS_2,
             },
             Item {
                 title: "Appearance",
@@ -148,7 +148,7 @@ const GROUPS: &[Group] = &[
 /// `active` is the page title currently shown in the content pane.
 pub(crate) fn nav(s: &AppState, active: &str) -> El {
     let p = t3_ui::palette(s.dark);
-    let tint = NavTint::new(&p, s.dark);
+    let tint = NavTint::new(&p);
     let mut groups = col().key("settings-shell/nav/groups").w_full().gap(16.0);
 
     for (index, group) in GROUPS.iter().enumerate() {
@@ -161,7 +161,7 @@ pub(crate) fn nav(s: &AppState, active: &str) -> El {
             .into_iter()
             .map(|title| Item {
                 title,
-                icon: &icons::SETTINGS,
+                icon: &icons::SETTINGS_2,
             })
             .collect();
         groups = groups.child(extra_group(&p, &tint, &items, active));
@@ -198,37 +198,26 @@ pub(crate) fn nav(s: &AppState, active: &str) -> El {
 }
 
 /// The settings nav is a sidebar outside `[data-app-sidebar]`, so the root `--sidebar: var(--card)`
-/// re-theme applies: its rows are the foreground over the card, not the app sidebar's over black.
-/// TODO(t3-ui): expose `--sidebar`, `--sidebar-row-hover`, `--sidebar-row-active` and
-/// `--sidebar-row-selected` for a sidebar outside the app sidebar, instead of the app-sidebar
-/// palette entries.
+/// re-theme applies: its rows are the root sidebar tokens over the card, not the app sidebar's
+/// over black.
 struct NavTint {
     bg: Color,
     hover: Color,
     press: Color,
     selected: Color,
+    muted: Color,
+    icon: Color,
 }
 
 impl NavTint {
-    fn new(p: &Palette, dark: bool) -> Self {
-        if dark {
-            // TODO(t3-ui): `--sidebar-row-hover`, `--sidebar-row-active` and
-            // `--sidebar-row-selected` for a sidebar outside `[data-app-sidebar]`. The palette's
-            // sidebar row tokens are flattened onto black; on this `card` surface the closest
-            // token is `input`.
-            Self {
-                bg: p.card,
-                hover: p.input,
-                press: p.input,
-                selected: p.input,
-            }
-        } else {
-            Self {
-                bg: p.sidebar,
-                hover: p.sidebar_row_hover,
-                press: p.sidebar_row_active,
-                selected: p.sidebar_row_selected,
-            }
+    fn new(p: &Palette) -> Self {
+        Self {
+            bg: p.root_sidebar.bg,
+            hover: p.root_sidebar.row_hover,
+            press: p.root_sidebar.row_active,
+            selected: p.root_sidebar.row_selected,
+            muted: p.root_sidebar.muted_fg,
+            icon: p.root_sidebar.icon,
         }
     }
 }
@@ -249,16 +238,14 @@ fn search_row(p: &Palette, tint: &NavTint) -> El {
         .child(
             icon(&icons::SEARCH, 16.0)
                 .key("settings-shell/nav/search-icon")
-                // TODO(t3-ui): `--sidebar-icon-color` (sidebar-muted-foreground at 85% over the
-                // sidebar); the palette has no icon token.
-                .color(p.sidebar_muted_fg.alpha(0.8))
+                .color(tint.icon)
                 .group_color(p.fg),
         )
         .child(
             text("Search")
                 .key("settings-shell/nav/search-text")
                 .font(type_scale::SM_MEDIUM)
-                .color(p.sidebar_muted_fg)
+                .color(tint.muted)
                 .group_color(p.fg)
                 .grow(1.0)
                 .truncate(),
@@ -277,8 +264,8 @@ fn nav_group(p: &Palette, tint: &NavTint, index: usize, group: &Group, active: &
             text(group.heading)
                 .key(format!("settings-shell/nav/group/{index}/heading"))
                 .role("heading")
-                .font(type_scale::XS_MEDIUM.lh(16.0))
-                .color(p.sidebar_muted_fg.alpha(0.8))
+                .font(type_scale::XS_MEDIUM)
+                .color(tint.muted.alpha(0.8))
                 .px(8.0),
         );
     }
@@ -330,7 +317,7 @@ fn nav_item(p: &Palette, tint: &NavTint, item: &Item, active: bool) -> El {
     let fg = if active {
         p.fg
     } else {
-        p.sidebar_muted_fg.alpha(0.8)
+        tint.muted.alpha(0.8)
     };
     let fill = if active {
         tint.selected
@@ -355,12 +342,7 @@ fn nav_item(p: &Palette, tint: &NavTint, item: &Item, active: bool) -> El {
         .child(
             icon(item.icon, 16.0)
                 .key(format!("settings-shell/nav/item/{title}/icon"))
-                .color(if active {
-                    p.fg
-                } else {
-                    // TODO(t3-ui): `--sidebar-icon-color` (sidebar-muted-foreground at 85%)
-                    p.sidebar_muted_fg.alpha(0.85)
-                })
+                .color(if active { p.fg } else { tint.icon })
                 .group_color(p.fg),
         )
         .child(

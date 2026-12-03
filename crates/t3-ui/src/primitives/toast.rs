@@ -13,7 +13,7 @@
 use crate::palette::over;
 use crate::{Palette, type_scale};
 use rune::machine::{Attempt, Effects, Seq};
-use rune::{Color, El, Icon, ScrollSpec, Shadow, TextStyle, col, el, icon, row, text};
+use rune::{Color, El, Icon, ScrollSpec, Shadow, col, el, icon, row, text};
 
 /// Base UI's `Toast.Provider` defaults: 3 visible toasts and a 5000 ms auto-dismiss timeout.
 pub const TOAST_LIMIT: usize = 3;
@@ -25,11 +25,6 @@ pub const TOAST_GAP: f32 = 12.0;
 /// `ERROR_DESCRIPTION_CLAMP_MIN_CHARS`: long error descriptions clamp to four lines.
 pub const ERROR_DESCRIPTION_CLAMP_MIN_CHARS: usize = 180;
 
-// `text-sm` is 14/20 and `text-xs` is 12/16 on the web; `type_scale` carries the sizes only.
-// TODO(t3-ui): text-sm's 1.25rem line height and text-xs's 1rem line height.
-const SM: TextStyle = type_scale::SM.lh(20.0);
-const SM_MEDIUM: TextStyle = type_scale::SM_MEDIUM.lh(20.0);
-const XS_MEDIUM: TextStyle = type_scale::XS_MEDIUM.lh(16.0);
 
 /// `Toast.Root`'s `data-type`: which icon and colour the toast carries. `None` draws no icon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -377,10 +372,10 @@ fn toast_card(p: &Palette, spec: &ToastSpec, hide_content: bool) -> El {
         .border(1.0, ring)
         .border_layout()
         .box_shadow(Shadow {
-            y: 20.0, blur: 25.0, spread: -5.0, color: Color::BLACK.alpha(0.25), ..Shadow::default()
+            y: 20.0, blur: 25.0, spread: -5.0, color: p.shadow_xl, ..Shadow::default()
         })
         .box_shadow(Shadow {
-            y: 8.0, blur: 10.0, spread: -6.0, color: Color::BLACK.alpha(0.25), ..Shadow::default()
+            y: 8.0, blur: 10.0, spread: -6.0, color: p.shadow_xl, ..Shadow::default()
         })
         .role("dialog")
         .label(spec.title.clone());
@@ -446,11 +441,11 @@ fn toast_body(p: &Palette, spec: &ToastSpec, stacked: bool, has_trailing: bool) 
         title_row = title_row.child(el().w(16.0).h(20.0).center().child(type_icon(p, kind)));
     }
     body = body.child(title_row.child(
-        text(spec.title.clone()).font(SM_MEDIUM).color(p.fg).wrap().grow(1.0).min_w(0.0),
+        text(spec.title.clone()).font(type_scale::SM_MEDIUM).color(p.fg).wrap().grow(1.0).min_w(0.0),
     ));
 
     if let Some(description) = &spec.description {
-        let mut description_el = text(description.clone()).font(SM).color(p.muted_fg).wrap().min_w(0.0);
+        let mut description_el = text(description.clone()).font(type_scale::SM).color(p.muted_fg).wrap().min_w(0.0);
         if error_description_clamps(spec.kind, spec.description.as_deref()) {
             description_el = description_el.max_lines(4);
         }
@@ -474,7 +469,7 @@ fn details_panel(p: &Palette, details: &str) -> El {
         .pr(2.0)
         .max_h(160.0)
         .scroll(ScrollSpec::default())
-        .child(text(details.to_owned()).font(SM).color(p.muted_fg).wrap().min_w(0.0))
+        .child(text(details.to_owned()).font(type_scale::SM).color(p.muted_fg).wrap().min_w(0.0))
 }
 
 fn expandable_trigger(p: &Palette, open: bool) -> El {
@@ -489,7 +484,7 @@ fn expandable_trigger(p: &Palette, open: bool) -> El {
         .focusable(true)
         .hover_group()
         .child(detail_chevron(p, open))
-        .child(text(label).font(XS_MEDIUM).color(p.muted_fg).group_color(p.fg))
+        .child(text(label).font(type_scale::XS_MEDIUM).color(p.muted_fg).group_color(p.fg))
 }
 
 fn detail_chevron(p: &Palette, open: bool) -> El {
@@ -541,11 +536,16 @@ fn action_button(p: &Palette, label: &str, variant: ToastActionVariant) -> El {
     let (fill, fg, border, highlighted) = match variant {
         ToastActionVariant::Default => (p.primary, p.primary_fg, p.primary, true),
         ToastActionVariant::Secondary => (p.secondary, p.secondary_fg, Color::TRANSPARENT, false),
-        // `outline`: `border-input bg-popover`; dark's `bg-input/32` tint is not a palette token.
-        ToastActionVariant::Outline => (p.popover, p.fg, p.input, false),
+        // `outline`: `border-input bg-popover` light, `bg-input/32` dark.
+        ToastActionVariant::Outline => (if p.dark { p.input_32 } else { p.popover }, p.fg, p.input, false),
         ToastActionVariant::Ghost => (Color::TRANSPARENT, p.fg, Color::TRANSPARENT, false),
         ToastActionVariant::Destructive => (p.destructive, Color::WHITE, p.destructive, true),
-        ToastActionVariant::DestructiveOutline => (p.popover, p.destructive, p.input, false),
+        ToastActionVariant::DestructiveOutline => (
+            if p.dark { p.input_32 } else { p.popover },
+            p.destructive_fg,
+            p.input,
+            false,
+        ),
     };
     let mut button = el()
         .h(24.0)
@@ -558,10 +558,10 @@ fn action_button(p: &Palette, label: &str, variant: ToastActionVariant) -> El {
         .role("button")
         .label(label.to_owned())
         .focusable(true)
-        .child(text(label.to_owned()).font(XS_MEDIUM).color(fg));
+        .child(text(label.to_owned()).font(type_scale::XS_MEDIUM).color(fg));
     if highlighted {
         button = button.box_shadow(Shadow {
-            y: 1.0, color: over(fill, Color::WHITE, 0.16), inset: true, ..Shadow::default()
+            y: 1.0, color: p.control_highlight, inset: true, ..Shadow::default()
         });
     }
     button
@@ -570,10 +570,9 @@ fn action_button(p: &Palette, label: &str, variant: ToastActionVariant) -> El {
 fn type_icon(p: &Palette, kind: ToastType) -> El {
     let (glyph, color) = match kind {
         ToastType::Error => (&CIRCLE_ALERT, p.destructive),
-        // TODO(t3-ui): --info (blue-500), --success (emerald-500) and --warning (amber-500).
-        ToastType::Info => (&INFO, p.primary),
-        ToastType::Success => (&CIRCLE_CHECK, p.primary),
-        ToastType::Warning => (&TRIANGLE_ALERT, p.destructive),
+        ToastType::Info => (&INFO, p.info),
+        ToastType::Success => (&CIRCLE_CHECK, p.success),
+        ToastType::Warning => (&TRIANGLE_ALERT, p.warning),
         ToastType::Loading => (&LOADER_CIRCLE, p.muted_fg),
     };
     let el = icon(glyph, 16.0).color(color);
@@ -587,7 +586,7 @@ fn type_icon(p: &Palette, kind: ToastType) -> El {
 /// The `dropdown-glass` fill over the page: popover at 80% inside another 18% mix, flattened to
 /// one opaque colour as the palette does for every translucent CSS surface.
 fn toast_fill(p: &Palette) -> Color {
-    over(p.bg, p.popover, 0.836)
+    p.dropdown_glass
 }
 
 // ---------------------------------------------------------------------------------------------

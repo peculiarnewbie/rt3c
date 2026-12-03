@@ -13,12 +13,12 @@
 //! page yet, so the route keeps `page` from `Intent::OpenSettings` and this slot overrides it
 //! while the modal is open. Clearing it on close makes the next `OpenSettings` start at General.
 
-mod icons;
 mod nav;
 mod page;
 
-use rune::{Color, Cx, El, Shadow, col, el, icon, row, text};
+use rune::{Cx, El, Shadow, col, el, icon, row, text};
 use t3_kernel::{AppState, Feature, Intent, Region, Route, View};
+use t3_ui::icons;
 use t3_ui::{palette, type_scale};
 
 pub const FEATURES: &[Feature] = &[Feature {
@@ -74,8 +74,8 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
     let label = nav::label(page);
 
     // Upstream `AppRouteModal`: the backdrop blurs the app at 4 px and darkens it with the
-    // background at 60% (64% in dark), then the popup sits 40 pt in at `lg`.
-    // TODO(t3-ui): `--app-modal-*` sizing and `dialog-backdrop`; no modal tokens yet.
+    // background at 60% (64% in dark, `dialog_backdrop`), then the popup sits 40 pt in at `lg`
+    // (`sm:max-w-[80rem] sm:max-h-[60rem]` is the 1280 x 960 below).
     let mut popup = col()
         .key("settings-shell/popup")
         .role("dialog")
@@ -102,12 +102,11 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
 
     // The modal's popup uses Tailwind's `shadow-2xl/40`, which overrides `dialog-glass`'s own
     // shadow: `0 25px 50px -12px rgb(0 0 0 / 40%)`.
-    // TODO(t3-ui): a `shadow-2xl` scale token; the palette has no shadow tokens.
     popup = popup.box_shadow(Shadow {
         y: 25.0,
         blur: 50.0,
         spread: -12.0,
-        color: Color::BLACK.alpha(0.4),
+        color: p.shadow_modal,
         ..Shadow::default()
     });
 
@@ -118,7 +117,7 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
             .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
             .center()
             .padding(40.0)
-            .fill(p.bg.alpha(if s.dark { 0.64 } else { 0.60 }))
+            .fill(p.dialog_backdrop)
             .backdrop_blur(4.0)
             .child(popup),
     )

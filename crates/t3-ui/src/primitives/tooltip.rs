@@ -48,8 +48,7 @@ pub enum TooltipVariant {
 /// `text-xs leading-snug`: 12 points on a 16.5 point line.
 const LABEL: rune::TextStyle = type_scale::XS.lh(16.5);
 /// `text-[11px] leading-relaxed`, in the app's monospace family.
-// TODO(t3-ui): a mono caption token for `text-[11px] leading-relaxed`.
-const CODE: rune::TextStyle = rune::TextStyle::new(11.0, 400.0).lh(17.875).mono();
+const CODE: rune::TextStyle = type_scale::MONO_CAPTION;
 
 // ---------------------------------------------------------------------------------------------
 // Timing (`shared-tooltip.tsx`)
@@ -245,10 +244,10 @@ pub fn tooltip_content(p: &Palette, content: El, variant: TooltipVariant) -> El 
             let elevation = Color::BLACK.alpha(0.005);
             // `before:shadow-[0_1px_black/4%]` in light, `0 -1px white/6%` in dark: a 1 point
             // top-lit or bottom-shadowed rim on the popup's inner layer.
-            let rim = if dark(p) {
-                Shadow { y: -1.0, color: Color::WHITE.alpha(0.06), ..Shadow::default() }
-            } else {
-                Shadow { y: 1.0, color: Color::BLACK.alpha(0.04), ..Shadow::default() }
+            let rim = Shadow {
+                y: if p.dark { -1.0 } else { 1.0 },
+                color: p.card_edge,
+                ..Shadow::default()
             };
             card.fill(p.popover)
                 .border(1.0, p.border)
@@ -272,21 +271,21 @@ pub fn tooltip_content(p: &Palette, content: El, variant: TooltipVariant) -> El 
             .fill(p.popover.alpha(GLASS_ALPHA))
             // `--glass-blur` is 12 points, 16 in dark. Rune's backdrop blur has no
             // `--glass-saturation` (1.14 light, 1.08 dark).
-            .backdrop_blur(if dark(p) { 16.0 } else { 12.0 })
+            .backdrop_blur(if p.dark { 16.0 } else { 12.0 })
             .border(1.0, p.fg.alpha(0.10))
             // `shadow-xl shadow-black/25`.
             .box_shadow(Shadow {
                 y: 20.0,
                 blur: 25.0,
                 spread: -5.0,
-                color: Color::BLACK.alpha(0.25),
+                color: p.shadow_xl,
                 ..Shadow::default()
             })
             .box_shadow(Shadow {
                 y: 8.0,
                 blur: 10.0,
                 spread: -6.0,
-                color: Color::BLACK.alpha(0.25),
+                color: p.shadow_xl,
                 ..Shadow::default()
             }),
         TooltipVariant::Code => card.fill(p.popover).border(1.0, p.border),
@@ -355,12 +354,6 @@ fn origin(side: Side, align: Align) -> Vec2 {
         Side::Left => Vec2::new(1.0, along),
         Side::Right => Vec2::new(0.0, along),
     }
-}
-
-/// The palette names no theme, so read it off the foreground's OKLab lightness: a light
-/// foreground is the dark theme. The two shadow choices are `tooltip.tsx`'s `dark:before:`.
-fn dark(p: &Palette) -> bool {
-    p.fg.to_oklab()[0] > 0.5
 }
 
 /// Every variant and the placement rules, shown statically open.

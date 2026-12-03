@@ -13,7 +13,7 @@ use rune::{Cx, El, icon, row};
 use t3_kernel::{AppState, Intent, View};
 use t3_ui::{Palette, palette};
 
-use crate::icons;
+use t3_ui::icons;
 
 pub(super) fn view(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
     let p = palette(s.dark);
@@ -88,8 +88,7 @@ fn utility_button(p: &Palette, key: &str, label: &str, mark: &'static rune::Icon
         .child(
             icon(mark, 16.0)
                 .key(format!("{key}/icon"))
-                // TODO(t3-ui): --sidebar-icon-color (muted at 85% over the sidebar).
-                .color(p.sidebar_muted_fg)
+                .color(p.sidebar_icon)
                 .group_color(p.sidebar_fg),
         )
 }

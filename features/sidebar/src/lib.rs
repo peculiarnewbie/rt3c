@@ -5,7 +5,6 @@
 //! `ui/collapsible-section-header.tsx`. The header above the list (search, new thread) and the
 //! footer belong to other cards.
 
-mod icons;
 pub mod layout;
 mod rows;
 pub mod sections;

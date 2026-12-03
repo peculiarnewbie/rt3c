@@ -1,7 +1,6 @@
 //! Shared basics (button, list row, separator) the other primitives build on.
 //! caller finishes with `.key(..)` and a handler.
 
-use crate::palette::over;
 use crate::{Palette, type_scale};
 use rune::{Color, El, Shadow, el, text};
 
@@ -11,6 +10,7 @@ pub enum ButtonVariant {
     Default,
     Secondary,
     Ghost,
+    Outline,
     Destructive,
 }
 
@@ -23,6 +23,8 @@ pub fn button(p: &Palette, label: impl Into<String>, variant: ButtonVariant) -> 
         ButtonVariant::Default => (p.primary, p.primary_fg, true),
         ButtonVariant::Secondary => (p.secondary, p.secondary_fg, false),
         ButtonVariant::Ghost => (Color::TRANSPARENT, p.fg, false),
+        // `outline`: `border-input bg-popover`, dark `bg-input/32`, `text-foreground`.
+        ButtonVariant::Outline => (if p.dark { p.input_32 } else { p.popover }, p.fg, false),
         ButtonVariant::Destructive => (p.destructive, Color::WHITE, true),
     };
     let label = label.into();
@@ -35,15 +37,32 @@ pub fn button(p: &Palette, label: impl Into<String>, variant: ButtonVariant) -> 
         .center()
         .radius(8.0)
         .fill(fill)
-        .border(1.0, if solid { fill } else { Color::TRANSPARENT })
+        .border(
+            1.0,
+            match variant {
+                ButtonVariant::Default | ButtonVariant::Destructive => fill,
+                ButtonVariant::Outline => p.input,
+                ButtonVariant::Secondary | ButtonVariant::Ghost => Color::TRANSPARENT,
+            },
+        )
         .child(text(label).font(type_scale::SM_MEDIUM).color(fg));
     if solid {
         b = b.box_shadow(Shadow {
             y: 1.0,
-            color: over(fill, Color::WHITE, 0.16),
+            color: p.control_highlight,
             inset: true,
             ..Shadow::default()
         });
+    } else if variant == ButtonVariant::Outline {
+        // `shadow-xs/5` and the inner top hairline (`0 1px black/4%`, dark `0 -1px white/6%`).
+        b = b
+            .shadow(1.0, 2.0, p.shadow_xs)
+            .box_shadow(Shadow {
+                y: if p.dark { -1.0 } else { 1.0 },
+                color: p.control_edge,
+                inset: true,
+                ..Shadow::default()
+            });
     }
     b
 }
@@ -79,6 +98,7 @@ pub fn story(p: &Palette) -> El {
         ("Button", ButtonVariant::Default),
         ("Secondary", ButtonVariant::Secondary),
         ("Ghost", ButtonVariant::Ghost),
+        ("Outline", ButtonVariant::Outline),
         ("Delete", ButtonVariant::Destructive),
     ]
     .into_iter()

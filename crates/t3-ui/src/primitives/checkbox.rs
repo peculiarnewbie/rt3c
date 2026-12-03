@@ -8,7 +8,7 @@
 //! itself the button.
 
 use crate::Palette;
-use rune::{Color, El, Icon, Shadow, el, icon, row};
+use rune::{El, Icon, Shadow, el, icon, row};
 
 /// The check glyph: upstream's 24 pt path, drawn by a 12 pt icon (`size-3` at `sm`).
 static CHECK: Icon = Icon {
@@ -49,12 +49,6 @@ pub struct CheckboxOptions {
     pub invalid: bool,
 }
 
-/// Whether the palette is the dark theme (the palette carries no theme flag; its canvas is
-/// black in dark and near-white in light).
-fn is_dark(p: &Palette) -> bool {
-    p.bg.r < 0.5
-}
-
 /// An interactive checkbox: `role="checkbox"`, focusable, with its checked state published to
 /// assistive technology. Give it a `.label(..)` and an `.on_press(..)` at the call site.
 pub fn checkbox(p: &Palette, state: CheckboxState) -> El {
@@ -63,7 +57,7 @@ pub fn checkbox(p: &Palette, state: CheckboxState) -> El {
 
 /// [`checkbox`] with upstream's `variant`, `disabled` and `aria-invalid` states.
 pub fn checkbox_with(p: &Palette, state: CheckboxState, options: CheckboxOptions) -> El {
-    let dark = is_dark(p);
+    let dark = p.dark;
     let ring = if options.invalid {
         // `focus-visible:aria-invalid:outline-destructive/48`, tinted lighter in dark.
         p.destructive.alpha(if dark { 0.24 } else { 0.48 })
@@ -111,7 +105,7 @@ pub fn checkbox_mark(p: &Palette, checked: bool, variant: CheckboxVariant) -> El
 /// Upstream's root plus indicator, flattened: the checked fill covers the whole 16 pt box,
 /// including the border the indicator's `-inset-px` covers on the web.
 fn visual(p: &Palette, state: CheckboxState, options: CheckboxOptions) -> El {
-    let dark = is_dark(p);
+    let dark = p.dark;
     let checked = state == CheckboxState::Checked;
     let border = if checked {
         // The indicator covers the root's border when checked; painting the border the same
@@ -127,10 +121,8 @@ fn visual(p: &Palette, state: CheckboxState, options: CheckboxOptions) -> El {
             CheckboxVariant::Contrast => p.fg.alpha(0.55),
         }
     };
-    // Unchecked dark is `bg-input/32`, a faint white tint. The palette has no flattened token
-    // for it, so the closest surface is used.
-    // TODO(t3-ui): a dark unchecked checkbox fill (`--input` at 32%).
-    let fill = if checked { p.primary } else { p.bg };
+    // Unchecked dark is `bg-input/32`; in light `input_32` is the page itself.
+    let fill = if checked { p.primary } else { p.input_32 };
     let mut control = el()
         .size(16.0, 16.0)
         .center()
@@ -142,12 +134,8 @@ fn visual(p: &Palette, state: CheckboxState, options: CheckboxOptions) -> El {
     // enabled and valid: black/4% along the bottom in light, white/6% along the top in dark.
     if state == CheckboxState::Unchecked && !options.disabled && !options.invalid {
         control = control.box_shadow(Shadow {
-            y: if dark { 1.0 } else { -1.0 },
-            color: if dark {
-                Color::WHITE.alpha(0.06)
-            } else {
-                Color::BLACK.alpha(0.04)
-            },
+            y: if dark { -1.0 } else { 1.0 },
+            color: p.control_edge,
             inset: true,
             ..Shadow::default()
         });

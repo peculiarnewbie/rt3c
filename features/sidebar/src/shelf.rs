@@ -8,7 +8,7 @@ use t3_kernel::AppState;
 use t3_ui::{Palette, type_scale};
 
 use crate::SidebarState;
-use crate::icons;
+use t3_ui::icons;
 
 /// A shelf's header: label, count and a chevron that turns down when open. Pressing it opens
 /// or closes the shelf (`CollapsibleSectionHeader`, muted tone, `mx-0.5 h-8`).

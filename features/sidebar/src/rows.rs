@@ -7,12 +7,12 @@ use rune::{Color, El, Icon, TextStyle, col, el, icon, row, text};
 use t3_kernel::{AppState, Intent, Project, Thread, ThreadStatus};
 use t3_ui::{Palette, palette, type_scale};
 
-use crate::icons;
+use t3_ui::icons;
 use crate::layout::{ItemId, Layout, Line, Token, resolve_sidebar_row_lines};
 use crate::sections::{Section, settled_at};
 use crate::status::{
     StatusIcon, Tone, TopStatus, accessibility_label, compact_time, has_unseen_completion, is_woke,
-    project_monogram, row_status, should_recede, snooze_wake_label, top_status,
+    project_color_index, project_monogram, row_status, should_recede, snooze_wake_label, top_status,
 };
 
 /// `--sidebar-row-content-inset`.
@@ -28,28 +28,21 @@ fn tnum(style: TextStyle) -> TextStyle {
     }
 }
 
-/// `--secondary-label`: row metadata.
+/// `--secondary-label`: row metadata (#8f8f8f in the dark sidebar).
 fn secondary(p: &Palette) -> Color {
-    // TODO(t3-ui): --secondary-label (#8f8f8f in the dark sidebar; muted-foreground in light).
-    p.muted_fg
+    p.sidebar_secondary_label
 }
 
 /// The colour a status speaks in.
 fn tone(p: &Palette, tone: Tone) -> Color {
     match tone {
-        // TODO(t3-ui): --info-foreground (blue-400 dark / blue-700 light).
-        Tone::Info => p.primary,
+        Tone::Info => p.info_fg,
         Tone::Muted => p.muted_fg,
-        // TODO(t3-ui): --warning-foreground (amber-400 / amber-700).
-        Tone::Warning => p.destructive,
-        // TODO(t3-ui): text-indigo-300 dark / text-indigo-600 light.
-        Tone::Indigo => p.primary,
-        // TODO(t3-ui): --guest-foreground.
-        Tone::Guest => p.muted_fg,
-        // TODO(t3-ui): --error-foreground (red-400 / red-700).
-        Tone::Error => p.destructive,
-        // TODO(t3-ui): --success-foreground (emerald-400 / emerald-700).
-        Tone::Success => p.sidebar_fg,
+        Tone::Warning => p.warning_fg,
+        Tone::Indigo => p.indigo,
+        Tone::Guest => p.guest_fg,
+        Tone::Error => p.error_fg,
+        Tone::Success => p.success_fg,
     }
 }
 
@@ -67,23 +60,18 @@ fn status_icon(i: StatusIcon) -> &'static Icon {
     }
 }
 
-/// `ProjectFavicon` for a project without a favicon: its monogram on a tinted tile (`size-4`,
-/// `rounded-[25%]`).
+/// `ProjectFavicon` / `ProjectMonogram` for a project without a favicon: its monogram on a tile of
+/// the colour `deriveProjectIdentity` picks from the name (`size-4`, `rounded-[25%]`).
 pub fn project_mark(p: &Palette, project: &Project) -> El {
-    // TODO(t3-ui): the project icon colours (`projectIconColors.ts`: text-{colour}-400 dark /
-    // -600 light, tile at 14% of it, picked by a hash of the name); muted text on accent here.
-    // TODO(t3-ui): the monogram is 8.25px bold mono squeezed to the tile; XS_MEDIUM mono here.
+    let color = p.project_colors[project_color_index(&project.name)];
     el().size(16.0, 16.0)
         .radius(4.0)
-        .fill(p.accent)
+        .fill(color.tile)
         .center()
         .child(
             text(project_monogram(&project.name))
-                .font(TextStyle {
-                    family: rune::Family::Mono,
-                    ..type_scale::XS_MEDIUM
-                })
-                .color(p.muted_fg),
+                .font(type_scale::MONOGRAM)
+                .color(color.fg),
         )
 }
 
@@ -93,8 +81,7 @@ pub fn project_mark(p: &Palette, project: &Project) -> El {
 fn provider_logo(p: &Palette, provider: &str) -> Option<El> {
     let (logo, color) = match provider {
         "codex" => (&icons::OPENAI, p.sidebar_fg),
-        // TODO(t3-ui): Claude's brand colour #d97757.
-        "claudeAgent" => (&icons::CLAUDE, p.destructive),
+        "claudeAgent" => (&icons::CLAUDE, p.provider_claude),
         _ => return None,
     };
     Some(icon(logo, 14.0).color(color).opacity(0.6))

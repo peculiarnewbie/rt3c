@@ -4,7 +4,6 @@
 //! styled after the `.chat-markdown` rules; attachments, timestamps, message actions, run states
 //! and folds land with their own cards.
 
-mod icons;
 mod markdown;
 mod rows;
 mod scenes;
