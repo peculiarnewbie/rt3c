@@ -134,7 +134,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-sidebar-sections",
       "title": "Sidebar: upstream's three-line thread cards and status sections",
       "tier": "strong",
@@ -204,7 +204,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-spinner",
       "title": "Spinner",
       "tier": "swarm",
@@ -221,7 +221,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-switch",
       "title": "Switch",
       "tier": "swarm",
@@ -238,7 +238,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-checkbox",
       "title": "Checkbox",
       "tier": "swarm",
@@ -255,7 +255,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-input",
       "title": "Text input",
       "tier": "swarm",
@@ -273,7 +273,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-textarea",
       "title": "Textarea",
       "tier": "swarm",
@@ -290,7 +290,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-tooltip",
       "title": "Tooltip",
       "tier": "swarm",
@@ -309,7 +309,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-menu",
       "title": "Menu / dropdown",
       "tier": "swarm",
@@ -327,7 +327,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-dialog",
       "title": "Dialog and alert dialog",
       "tier": "swarm",
@@ -347,7 +347,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-select",
       "title": "Select",
       "tier": "swarm",
@@ -364,7 +364,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-toast",
       "title": "Toast stack",
       "tier": "swarm",
@@ -382,7 +382,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-empty",
       "title": "Empty state",
       "tier": "swarm",
@@ -439,7 +439,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-timeline-markdown",
       "title": "Timeline: markdown in assistant messages",
       "tier": "swarm",
@@ -576,7 +576,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-sidebar-chrome",
       "title": "Sidebar chrome: header, new thread, search, settings button",
       "tier": "swarm",
@@ -658,7 +658,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-settings-shell",
       "title": "Settings: two-pane layout and section nav",
       "tier": "swarm",
