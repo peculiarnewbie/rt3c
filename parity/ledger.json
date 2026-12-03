@@ -193,7 +193,8 @@
       "accept": [
         "Palette gains upstream's info / warning / success / error (+ -foreground) tokens, --secondary-label, the project icon colours and the monogram tile, each checked in palette.rs's matches_chromium test",
         "the lucide icons features copy (folder, chevrons, git branch, machine kinds, provider logos) move to crates/t3-ui/src/icons.rs and the features use them",
-        "every `TODO(t3-ui)` in features/ is resolved or still names a real gap"
+        "Palette gains a `dark: bool`, a `ring` token, the flattened dark input fills (`input/32`, `input/48`) and shadow colours, so primitives stop detecting dark from `p.bg == BLACK` and stop mixing colours with `over`",
+        "every `TODO(t3-ui)` in crates/t3-ui/ and features/ is resolved or still names a real gap"
       ]
     },
     {
