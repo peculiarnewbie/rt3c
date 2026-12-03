@@ -376,7 +376,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-select",
       "title": "Select",
       "tier": "swarm",
