@@ -1,5 +1,7 @@
 //! The sample world every snapshot starts from. Keep it stable: parity captures of the web app
-//! are seeded with the same projects and threads (see `parity/fixture.json`).
+//! are seeded with the same projects and threads from `parity/fixture.json`; the test below
+//! keeps the two in step. Where the web capture can't match (thread statuses), see
+//! `parity/README.md`.
 
 use crate::model::*;
 
@@ -73,5 +75,40 @@ pub fn sample_model() -> Model {
             },
         ],
         now_ms: NOW_MS,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `parity/fixture.json` seeds the web app for parity captures; it must describe this model.
+    #[test]
+    fn parity_fixture_matches() {
+        let json = include_str!("../../../parity/fixture.json");
+        let m = sample_model();
+        for p in &m.projects {
+            assert!(
+                json.contains(&format!(r#""id": "{}", "name": "{}""#, p.id.0, p.name)),
+                "parity/fixture.json lacks project {}",
+                p.name
+            );
+        }
+        for t in &m.threads {
+            let row = format!(
+                r#""id": "{}", "project": "{}", "title": "{}""#,
+                t.id.0, t.project.0, t.title
+            );
+            let mins = format!(r#""minsAgo": {},"#, (NOW_MS - t.updated_at_ms) / 60_000);
+            let at = json
+                .find(&row)
+                .unwrap_or_else(|| panic!("parity/fixture.json lacks thread {}", t.title));
+            let entry = &json[at..json[at..].find('}').map_or(json.len(), |e| at + e)];
+            assert!(entry.contains(&mins), "{}: minsAgo differs", t.title);
+        }
+        for msg in &m.messages {
+            let escaped = msg.text.replace('"', "\\\"");
+            assert!(json.contains(&escaped), "parity/fixture.json lacks message {:?}", msg.id);
+        }
     }
 }

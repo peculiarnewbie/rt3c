@@ -1,8 +1,9 @@
 //! Shared basics (button, list row, separator) the other primitives build on.
 //! caller finishes with `.key(..)` and a handler.
 
+use crate::palette::over;
 use crate::{Palette, type_scale};
-use rune::{El, el, text};
+use rune::{Color, El, Shadow, el, text};
 
 /// `components/ui/button.tsx` variants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,41 +14,58 @@ pub enum ButtonVariant {
     Destructive,
 }
 
-/// A labelled button, `h-8 px-3 rounded-md text-sm font-medium` like the web `Button size="sm"`.
+/// A labelled button like the web `Button` at its default size on a desktop-width window
+/// (`sm:h-8`, `px-[calc(--spacing(3)-1px)]` inside a 1 px border, `rounded-[--control-radius]`
+/// (8 px), `font-medium sm:text-sm`). Filled variants have a border of their fill and the
+/// `inset-shadow-[0_1px_white/16%]` top highlight, flattened onto the fill.
 pub fn button(p: &Palette, label: impl Into<String>, variant: ButtonVariant) -> El {
-    let (fill, fg) = match variant {
-        ButtonVariant::Default => (p.primary, p.primary_fg),
-        ButtonVariant::Secondary => (p.accent, p.fg),
-        ButtonVariant::Ghost => (rune::Color::TRANSPARENT, p.fg),
-        ButtonVariant::Destructive => (p.destructive, p.primary_fg),
+    let (fill, fg, solid) = match variant {
+        ButtonVariant::Default => (p.primary, p.primary_fg, true),
+        ButtonVariant::Secondary => (p.secondary, p.secondary_fg, false),
+        ButtonVariant::Ghost => (Color::TRANSPARENT, p.fg, false),
+        ButtonVariant::Destructive => (p.destructive, Color::WHITE, true),
     };
     let label = label.into();
-    el().role("button")
+    let mut b = el()
+        .role("button")
         .label(label.clone())
         .focusable(true)
         .h(32.0)
         .px(12.0)
         .center()
-        .radius(6.0)
+        .radius(8.0)
         .fill(fill)
-        .child(text(label).font(type_scale::SM_MEDIUM).color(fg))
+        .border(1.0, if solid { fill } else { Color::TRANSPARENT })
+        .child(text(label).font(type_scale::SM_MEDIUM).color(fg));
+    if solid {
+        b = b.box_shadow(Shadow {
+            y: 1.0,
+            color: over(fill, Color::WHITE, 0.16),
+            inset: true,
+            ..Shadow::default()
+        });
+    }
+    b
 }
 
-/// A row in a list (sidebar thread row, menu item): full width, `h-8`, hover fill.
+/// A row in a list (sidebar thread row, menu item): full width, `h-8`, `rounded-md`. `selected`
+/// is the open item, which the web sidebar fills with `--sidebar-row-active` and, in light,
+/// rings with `ring-sidebar-border/70`.
 pub fn list_row(p: &Palette, selected: bool) -> El {
-    el().role("button")
+    let row = el()
+        .role("button")
         .focusable(true)
         .w_full()
         .h(32.0)
         .px(8.0)
         .center_y()
         .gap(8.0)
-        .radius(6.0)
-        .fill(if selected {
-            p.sidebar_row_selected
-        } else {
-            rune::Color::TRANSPARENT
-        })
+        .radius(6.0);
+    if selected {
+        row.fill(p.sidebar_row_active).border(1.0, p.sidebar_row_ring)
+    } else {
+        row.fill(Color::TRANSPARENT)
+    }
 }
 
 /// A 1 px divider.
