@@ -59,14 +59,16 @@ fn region_view(s: &AppState, cx: &mut Cx<AppState>, region: Region) -> El {
     if grows {
         out = out.grow(1.0);
     }
-    let mut any = false;
+    // A placeholder only marks a region with no feature built for it. A built feature that
+    // returns `None` (the chat header on Home) means the region is empty on purpose.
+    let mut built = false;
     for f in crate::features().iter().filter(|f| f.region == region) {
+        built = true;
         if let Some(v) = (f.view)(s, cx) {
             out = out.child(v);
-            any = true;
         }
     }
-    if !any {
+    if !built {
         let p = palette(s.dark);
         out = out.child(
             el().w_full()
