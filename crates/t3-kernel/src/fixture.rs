@@ -4,6 +4,15 @@
 //! capture can't match (thread statuses), see `parity/README.md`.
 
 use crate::model::*;
+use crate::{AppState, Route};
+
+mod diffs;
+mod providers;
+mod work;
+
+pub use diffs::turn_diffs;
+pub use providers::{CLAUDE, CODEX, CURSOR, OPENCODE, providers};
+pub use work::{APPROVAL_REQUEST, APPROVAL_THREAD, WORK_THREAD};
 
 pub const NOW_MS: i64 = 1_764_763_200_000; // 2025-12-03T12:00:00Z
 const MIN: i64 = 60_000;
@@ -32,7 +41,8 @@ pub fn thread(id: &str, project: &str, title: &str, status: ThreadStatus, mins_a
         last_visited_at_ms: Some(at + MIN),
         environment_label: ENVIRONMENT_LABEL.into(),
         environment_machine: ENVIRONMENT_MACHINE.into(),
-        provider: "codex".into(),
+        provider: CODEX.into(),
+        model: Some(providers::selection(CODEX)),
         ..Thread::default()
     }
 }
@@ -56,7 +66,8 @@ pub fn sample_model() -> Model {
         // Settled (t-5), Snoozed (t-6).
         threads: vec![
             Thread {
-                provider: "claudeAgent".into(),
+                provider: CLAUDE.into(),
+                model: Some(providers::selection(CLAUDE)),
                 ..t(
                     "t-1",
                     "p-web",
@@ -125,8 +136,66 @@ pub fn sample_model() -> Model {
                     .into(),
             },
         ],
+        providers: providers(),
         now_ms: NOW_MS,
+        ..Model::default()
     }
+}
+
+/// The fixture threads kept out of [`sample_model`] so the sidebar scenes keep their rows:
+/// [`WORK_THREAD`] (messages with grouped work, the last group running, and turn diffs) and
+/// [`APPROVAL_THREAD`] (a command waiting for approval).
+pub fn extra_threads() -> Vec<Thread> {
+    vec![
+        Thread {
+            provider: CLAUDE.into(),
+            model: Some(providers::selection(CLAUDE)),
+            ..thread(
+                WORK_THREAD,
+                "p-web",
+                "Make the login test reliable",
+                ThreadStatus::Running,
+                1,
+            )
+        },
+        thread(
+            APPROVAL_THREAD,
+            "p-api",
+            "Approve the schema migration",
+            ThreadStatus::Approval,
+            3,
+        ),
+    ]
+}
+
+/// Selects fixture thread `id` the way opening it in the app would: adds it to the model if it
+/// is one of [`extra_threads`], loads its messages, work log, approvals and turn diffs, and
+/// routes to it. For scenes: `fixture::open_thread(s, fixture::WORK_THREAD)`.
+pub fn open_thread(s: &mut AppState, id: &str) {
+    let thread_id = ThreadId(id.into());
+    if s.model.thread(&thread_id).is_none()
+        && let Some(extra) = extra_threads().into_iter().find(|t| t.id == thread_id)
+    {
+        s.model.threads.push(extra);
+    }
+    let m = &mut s.model;
+    (m.messages, m.work_log, m.approvals, m.turn_diffs) = match id {
+        WORK_THREAD => (
+            work::work_messages(),
+            work::work_log(),
+            vec![],
+            turn_diffs(),
+        ),
+        APPROVAL_THREAD => (
+            work::approval_messages(),
+            work::approval_log(),
+            work::approvals(),
+            vec![],
+        ),
+        "t-1" => (sample_model().messages, vec![], vec![], vec![]),
+        _ => Default::default(),
+    };
+    s.route = Route::Thread(thread_id);
 }
 
 /// One active thread per status the sample model leaves out, for the sidebar's status scene.

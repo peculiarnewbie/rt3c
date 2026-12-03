@@ -18,6 +18,19 @@ pub fn poll(s: &mut AppState, _now: f64, _tx: &mut Tx) -> bool {
             Intent::NewThread { .. } | Intent::SendMessage { .. } | Intent::StopTurn(_) => {
                 // Needs the server: lands with the t3-wire client (card W-003).
             }
+            Intent::RespondToApproval { .. }
+            | Intent::SelectModel { .. }
+            | Intent::ToggleFavoriteModel(_) => {
+                // Added by K-001. Needs the server (approval response, thread model, the
+                // favoriteModels client setting): lands with W-003.
+            }
+            Intent::OpenDiff { .. }
+            | Intent::CloseDiff
+            | Intent::SelectDiffTurn(_)
+            | Intent::SelectDiffFile(_) => {
+                // Added by K-001. Local only (right_panel_open and AppState::diff); handled by
+                // the next card that owns this file (W-003).
+            }
         }
     }
     true

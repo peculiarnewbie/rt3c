@@ -12,6 +12,6 @@ mod state;
 
 pub use feature::{Feature, Region, install_registry, registry};
 pub use intent::Intent;
-pub use model::{Message, MessageRole, Model, Project, ProjectId, Thread, ThreadId, ThreadStatus};
+pub use model::*;
 pub use slots::Slots;
-pub use state::{AppState, Route, View};
+pub use state::{AppState, DiffSelection, Route, View};
