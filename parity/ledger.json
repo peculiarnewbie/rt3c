@@ -409,7 +409,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-empty",
       "title": "Empty state",
       "tier": "swarm",
