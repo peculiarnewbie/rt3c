@@ -671,7 +671,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-settings-shell",
       "title": "Settings: two-pane layout and section nav",
       "tier": "swarm",
