@@ -494,7 +494,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-timeline-work-log",
       "title": "Timeline: tool calls and work log groups",
       "tier": "swarm",
