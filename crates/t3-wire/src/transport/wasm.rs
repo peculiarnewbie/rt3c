@@ -1,0 +1,190 @@
+//! Browser WebSocket (`web_sys::WebSocket`) and HTTP ticket (`fetch`) transport for wasm32.
+
+use std::cell::RefCell;
+use std::future::Future;
+use std::rc::Rc;
+use std::time::Duration;
+
+use futures_channel::{mpsc, oneshot};
+use futures_util::StreamExt;
+use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::{JsFuture, spawn_local};
+use web_sys::{CloseEvent, ErrorEvent, Headers, MessageEvent, Request, RequestCredentials, RequestInit, Response, WebSocket};
+
+use crate::error::SessionError;
+use crate::transport::{HttpTicketResponse, WsConnection, WsInbound, WsOutbound};
+
+fn window() -> Result<web_sys::Window, SessionError> {
+    web_sys::window().ok_or_else(|| SessionError::Transport("browser window unavailable".into()))
+}
+
+fn js_err(err: JsValue) -> String {
+    err.as_string().unwrap_or_else(|| format!("{err:?}"))
+}
+
+pub async fn http_post_ticket(
+    url: &str,
+    bearer_token: &str,
+) -> Result<HttpTicketResponse, SessionError> {
+    let win = window()?;
+    let init = RequestInit::new();
+    init.set_method("POST");
+    init.set_credentials(RequestCredentials::Include);
+
+    let headers = Headers::new().map_err(|e| SessionError::Transport(js_err(e)))?;
+    headers
+        .set("authorization", &format!("Bearer {bearer_token}"))
+        .map_err(|e| SessionError::Transport(js_err(e)))?;
+    init.set_headers(&headers);
+
+    let request = Request::new_with_str_and_init(url, &init)
+        .map_err(|e| SessionError::Transport(js_err(e)))?;
+    let resp_val = JsFuture::from(win.fetch_with_request(&request))
+        .await
+        .map_err(|e| SessionError::Transport(format!("fetch failed: {}", js_err(e))))?;
+    let resp: Response = resp_val
+        .dyn_into()
+        .map_err(|e| SessionError::Transport(js_err(e)))?;
+    let status = resp.status();
+    let text_promise = resp
+        .text()
+        .map_err(|e| SessionError::Transport(js_err(e)))?;
+    let text_val = JsFuture::from(text_promise)
+        .await
+        .map_err(|e| SessionError::Transport(js_err(e)))?;
+    let body = text_val.as_string().unwrap_or_default();
+    Ok(HttpTicketResponse { status, body })
+}
+
+pub async fn connect_ws(url: &str, open_timeout: Duration) -> Result<WsConnection, SessionError> {
+    let ws = WebSocket::new(url)
+        .map_err(|e| SessionError::Transport(format!("WebSocket::new failed: {}", js_err(e))))?;
+
+    let (in_tx, in_rx) = mpsc::unbounded::<WsInbound>();
+    let (open_tx, open_rx) = oneshot::channel::<Result<(), SessionError>>();
+    let open_tx = Rc::new(RefCell::new(Some(open_tx)));
+
+    let open_tx_ok = Rc::clone(&open_tx);
+    let onopen = Closure::wrap(Box::new(move |_ev: JsValue| {
+        if let Some(tx) = open_tx_ok.borrow_mut().take() {
+            let _ = tx.send(Ok(()));
+        }
+    }) as Box<dyn FnMut(JsValue)>);
+
+    let in_tx_msg = in_tx.clone();
+    let onmessage = Closure::wrap(Box::new(move |ev: MessageEvent| {
+        if let Some(text) = ev.data().as_string() {
+            let _ = in_tx_msg.unbounded_send(WsInbound::Text(text));
+        }
+    }) as Box<dyn FnMut(MessageEvent)>);
+
+    let in_tx_err = in_tx.clone();
+    let open_tx_err = Rc::clone(&open_tx);
+    let onerror = Closure::wrap(Box::new(move |ev: ErrorEvent| {
+        let msg = ev.message();
+        let detail = if msg.is_empty() {
+            "WebSocket error".to_owned()
+        } else {
+            msg
+        };
+        if let Some(tx) = open_tx_err.borrow_mut().take() {
+            let _ = tx.send(Err(SessionError::Transport(detail.clone())));
+        }
+        let _ = in_tx_err.unbounded_send(WsInbound::Error(detail));
+    }) as Box<dyn FnMut(ErrorEvent)>);
+
+    let in_tx_close = in_tx.clone();
+    let open_tx_close = Rc::clone(&open_tx);
+    let onclose = Closure::wrap(Box::new(move |ev: CloseEvent| {
+        let detail = format!("{} {}", ev.code(), ev.reason());
+        if let Some(tx) = open_tx_close.borrow_mut().take() {
+            let _ = tx.send(Err(SessionError::Disconnected(detail.clone())));
+        }
+        let _ = in_tx_close.unbounded_send(WsInbound::Closed(detail));
+    }) as Box<dyn FnMut(CloseEvent)>);
+
+    ws.set_onopen(Some(onopen.as_ref().unchecked_ref()));
+    ws.set_onmessage(Some(onmessage.as_ref().unchecked_ref()));
+    ws.set_onerror(Some(onerror.as_ref().unchecked_ref()));
+    ws.set_onclose(Some(onclose.as_ref().unchecked_ref()));
+
+    // Wait for either handshake open/error or the open timeout.
+    let timeout_fut = sleep(open_timeout);
+    futures_util::pin_mut!(open_rx, timeout_fut);
+    let open_res = match futures_util::future::select(open_rx, timeout_fut).await {
+        futures_util::future::Either::Left((res, _)) => {
+            res.unwrap_or_else(|_| Err(SessionError::Disconnected("handshake cancelled".into())))
+        }
+        futures_util::future::Either::Right((_, _)) => {
+            let _ = ws.close();
+            Err(SessionError::OpenTimeout)
+        }
+    };
+
+    if let Err(err) = open_res {
+        ws.set_onopen(None);
+        ws.set_onmessage(None);
+        ws.set_onerror(None);
+        ws.set_onclose(None);
+        return Err(err);
+    }
+
+    // Outgoing writer loop also owns the closures for the socket's lifetime.
+    let (out_tx, mut out_rx) = mpsc::unbounded::<WsOutbound>();
+    let ws_writer = ws.clone();
+    spawn_local(async move {
+        let _keep_alive = (onopen, onmessage, onerror, onclose);
+        while let Some(cmd) = out_rx.next().await {
+            match cmd {
+                WsOutbound::Text(text) => {
+                    if let Err(err) = ws_writer.send_with_str(&text) {
+                        let _ = in_tx.unbounded_send(WsInbound::Error(js_err(err)));
+                        break;
+                    }
+                }
+                WsOutbound::Close => {
+                    let _ = ws_writer.close();
+                    break;
+                }
+            }
+        }
+        ws_writer.set_onopen(None);
+        ws_writer.set_onmessage(None);
+        ws_writer.set_onerror(None);
+        ws_writer.set_onclose(None);
+    });
+
+    Ok(WsConnection {
+        outgoing: out_tx,
+        incoming: in_rx,
+    })
+}
+
+pub async fn sleep(duration: Duration) {
+    let millis = duration.as_millis().min(i32::MAX as u128) as i32;
+    let Ok(win) = window() else {
+        return;
+    };
+    let (tx, rx) = oneshot::channel::<()>();
+    let tx = Rc::new(RefCell::new(Some(tx)));
+    let cb = Closure::once(move || {
+        if let Some(tx) = tx.borrow_mut().take() {
+            let _ = tx.send(());
+        }
+    });
+    if win
+        .set_timeout_with_callback_and_timeout_and_arguments_0(cb.as_ref().unchecked_ref(), millis)
+        .is_ok()
+    {
+        let _ = rx.await;
+    }
+    drop(cb);
+}
+
+pub fn spawn_session_task<F>(fut: F)
+where
+    F: Future<Output = ()> + 'static,
+{
+    spawn_local(fut);
+}
