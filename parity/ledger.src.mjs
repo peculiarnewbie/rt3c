@@ -25,7 +25,7 @@ const primitive = (id, title, reads, accept) => ({
 const cards = [
   // ---- Foundation (strong) ----
   { id: "W-001", title: "Generate Rust types for every RPC from contract/contract.json", tier: "strong", deps: [],
-    writes: ["crates/t3-wire/", "contract/"], reads: ["packages/contracts/src/rpc.ts"],
+    writes: ["crates/t3-wire/", "crates/t3-wire-codegen/", "contract/", "Cargo.lock"], reads: ["packages/contracts/src/rpc.ts"],
     accept: ["`node contract/export.ts` then `cargo run -p t3-wire --bin t3-wire-codegen` regenerates crates/t3-wire/src/generated/ with no diff", "a typed method per RPC: payload struct, success type, error enum, stream flag", "round-trips sample payloads captured from a live server"] },
   { id: "W-002", title: "WebSocket transport, auth ticket and Effect RPC session (native + wasm)", tier: "strong", deps: ["W-001"],
     writes: ["crates/t3-wire/"], reads: ["packages/client-runtime/src/rpc/session.ts", "packages/client-runtime/src/rpc/protocol.ts", "packages/shared/src/socketFrameParts.ts", "apps/server/src/ws.ts"],

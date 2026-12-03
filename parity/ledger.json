@@ -9,7 +9,9 @@
       "deps": [],
       "writes": [
         "crates/t3-wire/",
-        "contract/"
+        "crates/t3-wire-codegen/",
+        "contract/",
+        "Cargo.lock"
       ],
       "reads": [
         "packages/contracts/src/rpc.ts"
