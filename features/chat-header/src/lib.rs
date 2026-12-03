@@ -1,12 +1,10 @@
-//! The chat header: the active thread's project, branch and title. Upstream:
+//! The chat header: the active thread's project and title. Upstream:
 //! `apps/web/src/components/chat/ChatHeader.tsx` and
 //! `apps/web/src/components/WorkspaceBreadcrumb.tsx` at `UPSTREAM`.
 //!
-//! Upstream keeps the branch in the composer's `BranchToolbar` rather than the header. rt3c's
-//! composer does not exist yet (card F-composer), so the header carries it as a breadcrumb item
-//! beside the project, as the card asks. Threads have no parent link or share origin in
-//! `t3-kernel` yet, and projects carry no favicon or icon data; those parts of the header are
-//! left out (see the card's "still differs").
+//! The branch is not in the header upstream; it lives in the composer's `BranchToolbar`.
+//! Threads have no parent link or share origin in `t3-kernel` yet, and projects carry no favicon
+//! or icon data; those parts of the header are left out.
 
 use rune::{Cx, Direction, El, Icon, icon, row, text};
 use t3_kernel::{AppState, Feature, Intent, Project, Region, Thread, ThreadId, View};
@@ -23,10 +21,9 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     ("chat-header-default", |_| {}),
     // No thread selected: the header draws nothing (the shell's region placeholder remains).
     ("chat-header-empty", |s| s.route = t3_kernel::Route::Home),
-    // A selected thread with no title and no branch: only the project crumb and separator.
+    // A selected thread with no title: only the project crumb and separator.
     ("chat-header-empty-title", |s| {
-        edit_thread(s, "t-1").title.clear();
-        edit_thread(s, "t-1").branch = None;
+        edit_thread(s, "t-1").title.clear()
     }),
     ("chat-header-long-title", |s| {
         edit_thread(s, "t-1").title = "Investigate the intermittent sign-in hydration failure on \
@@ -34,14 +31,14 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
              login flow fifty times without a flake"
             .into();
     }),
-    // The project and branch crumbs shrink and ellipsise, leaving the title its 40 pt minimum.
-    ("chat-header-long-project-branch", |s| {
-        project_mut(s, "p-web").name = "acme-web-customer-dashboard-and-design-system".into();
-        edit_thread(s, "t-1").branch =
-            Some("t3/chat-header/middle-truncate-the-project-and-branch-crumbs".into());
-    }),
-    ("chat-header-no-branch", |s| {
-        edit_thread(s, "t-1").branch = None;
+    // Upstream's title crumb is `flex-1` (zero basis), so a long project name keeps its width and
+    // the title truncates; the project only middle-truncates once the title is down to 40 pt.
+    ("chat-header-long-project", |s| {
+        project_mut(s, "p-web").name =
+            "acme-web-customer-dashboard-and-design-system-with-a-very-long-name".into();
+        edit_thread(s, "t-1").title = "Investigate the intermittent sign-in hydration failure on \
+             Safari, Firefox and the embedded webview"
+            .into();
     }),
     ("chat-header-right-panel", |s| s.right_panel_open = true),
 ];
@@ -64,11 +61,6 @@ fn view(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
         crumbs = crumbs
             .child(project_crumb(s, project))
             .child(separator(&p, "project"));
-    }
-    if let Some(branch) = thread.branch.as_deref().filter(|b| !b.is_empty()) {
-        crumbs = crumbs
-            .child(branch_crumb(&p, branch))
-            .child(separator(&p, "branch"));
     }
     crumbs = crumbs.child(title_crumb(s, thread));
 
@@ -128,34 +120,8 @@ fn project_crumb(s: &AppState, project: &Project) -> El {
         )
 }
 
-/// The thread's branch. Upstream renders this in the composer's `BranchToolbarBranchSelector`
-/// (`GitBranchIcon` + a middle-truncated label); it is static here until a branch picker or
-/// change-thread-branch intent exists.
-fn branch_crumb(p: &t3_ui::Palette, branch: &str) -> El {
-    row()
-        .key("chat-header/branch")
-        .gap(6.0)
-        .shrink()
-        .min_w(0.0)
-        .center_y()
-        .child(
-            icon(&GIT_BRANCH, 12.0)
-                .key("chat-header/branch-icon")
-                .color(p.muted_fg),
-        )
-        .child(
-            text(branch.to_owned())
-                .key("chat-header/branch-name")
-                .font(type_scale::SM_MEDIUM)
-                .color(p.muted_fg)
-                .shrink()
-                .min_w(0.0)
-                .truncate_middle()
-                .dir(Direction::Auto),
-        )
-}
-
-/// The current crumb: the thread title, truncating with a fade, plus the menu chevron that
+/// The current crumb: the thread title, truncating with an ellipsis (`WorkspaceBreadcrumbText` is
+/// plain `truncate`), plus the menu chevron that
 /// upstream reveals on hover. The title button is content-sized in the grown crumb, so the
 /// chevron sits just after the text rather than at the header's end. The menu and double-click
 /// rename have no kernel support yet.
@@ -183,7 +149,7 @@ fn title_crumb(s: &AppState, thread: &Thread) -> El {
                         .color(p.fg)
                         .shrink()
                         .min_w(0.0)
-                        .truncate_fade()
+                        .truncate()
                         .dir(Direction::Auto),
                 )
                 .child(
@@ -195,8 +161,8 @@ fn title_crumb(s: &AppState, thread: &Thread) -> El {
         )
 }
 
-/// `WorkspaceBreadcrumbSeparator`: a 14 pt `/` in `icon-muted`. `after` keeps the sibling keys
-/// unique when the project and branch separators are both on screen.
+/// `WorkspaceBreadcrumbSeparator`: a 14 pt `/` in `icon-muted`. `after` names the crumb it
+/// follows, so sibling keys stay unique once a parent-thread crumb exists.
 fn separator(p: &t3_ui::Palette, after: &str) -> El {
     text("/")
         .key(format!("chat-header/separator/{after}"))
@@ -227,13 +193,6 @@ static FOLDER_CODE: Icon = Icon {
     name: "chat-header-folder-code",
     view: 24.0,
     body: r#"<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="m10 10-2 2 2 2M14 10l2 2-2 2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>"#,
-};
-
-/// Lucide `git-branch`, as `BranchToolbarBranchSelector.tsx` uses.
-static GIT_BRANCH: Icon = Icon {
-    name: "chat-header-git-branch",
-    view: 24.0,
-    body: r#"<line x1="6" x2="6" y1="3" y2="15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="6" r="3" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="6" cy="18" r="3" stroke="currentColor" stroke-width="2" fill="none"/><path d="M18 9a9 9 0 0 1-9 9" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>"#,
 };
 
 /// Lucide `chevron-down`, the title menu's affordance.
