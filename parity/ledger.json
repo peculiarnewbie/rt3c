@@ -265,7 +265,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-checkbox",
       "title": "Checkbox",
       "tier": "swarm",
