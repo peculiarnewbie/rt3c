@@ -134,7 +134,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-sidebar-sections",
       "title": "Sidebar: upstream's three-line thread cards and status sections",
       "tier": "strong",
@@ -166,6 +166,29 @@
         "model gains only the thread fields these need (environment label and machine kind, provider, pinned/snoozed/settled override, status); fixture covers each section and each status",
         "this is upstream's default sidebar. Labs options (the 'boring sidebar' and other experiments) are out of scope for rt3c",
         "first fix the parity seeding so web threads are not all settled (today every replayed thread lands in a collapsed Settled section, which hides the cards), then the parity rig's sidebar case matches web"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-tokens",
+      "title": "t3-ui: status colours, project icon colours and shared icons",
+      "tier": "strong",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/",
+        "features/sidebar/",
+        "features/chat-header/",
+        "features/timeline-messages/"
+      ],
+      "reads": [
+        "apps/web/src/index.css",
+        "apps/web/src/components/ProjectFavicon.tsx",
+        "apps/web/src/components/ThreadStatusIndicators.tsx"
+      ],
+      "accept": [
+        "Palette gains upstream's info / warning / success / error (+ -foreground) tokens, --secondary-label, the project icon colours and the monogram tile, each checked in palette.rs's matches_chromium test",
+        "the lucide icons features copy (folder, chevrons, git branch, machine kinds, provider logos) move to crates/t3-ui/src/icons.rs and the features use them",
+        "every `TODO(t3-ui)` in features/ is resolved or still names a real gap"
       ]
     },
     {

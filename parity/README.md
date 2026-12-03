@@ -48,14 +48,15 @@ the replayed reply is swapped for the fixture's text. The event log is left alon
 
 Known gaps:
 
-- **Thread status.** Every replayed turn finishes, so all five web threads are settled; the
-  fixture's running / needs-input / failed threads have no web counterpart yet. (Upstream's
-  sidebar also groups threads by status, "Settled", rather than by project.)
+- **Thread status.** Every replayed turn finishes, so web threads read Done (or ready) where the
+  fixture has Working, Input or Failed. Sections do match: the seeding turns off upstream's 7-day
+  auto-settle (its clock is far past the fixture's `now`) and writes each thread's pin, snooze or
+  settle from the `section` field in `fixture.json`.
 - **Who wrote the first message.** Threads started from the CLI count as agent-started, so the
   web shows the user's message as a collapsed "Agent" chip rather than a user bubble.
 - **Branch and path.** Threads run in the project folder on `main`, not on the fixture's
   `t3/<id>` branches; projects live in the temp home, not `~/code/<name>`.
-- **Machine-dependent chrome.** The environment is labelled "Parity". The sidebar's load warning
+- **Machine-dependent chrome.** The environment label comes from the fixture. The sidebar's load warning
   is hidden through its own dismissal setting, since it reports on the capturing machine.
 - **Never pixel-equal.** The sidebar's grain texture and the dev build's banner art behind
   "T3 Code" are noise to the diff; the thread details card on the right is upstream's default
