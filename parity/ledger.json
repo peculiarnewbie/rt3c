@@ -541,7 +541,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-composer",
       "title": "Composer: prompt box, send and stop",
       "tier": "swarm",
