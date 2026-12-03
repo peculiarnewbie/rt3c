@@ -657,7 +657,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-diff-panel",
       "title": "Right panel: diff of the turn's changes",
       "tier": "swarm",
