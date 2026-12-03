@@ -301,7 +301,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-textarea",
       "title": "Textarea",
       "tier": "swarm",
