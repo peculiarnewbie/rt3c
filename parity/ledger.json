@@ -376,7 +376,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-timeline-messages",
       "title": "Timeline: user and assistant message rows (plain text)",
       "tier": "swarm",
