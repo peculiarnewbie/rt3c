@@ -696,7 +696,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-settings-appearance",
       "title": "Settings page: Appearance (theme, light/dark/system)",
       "tier": "swarm",
