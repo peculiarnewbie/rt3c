@@ -1,12 +1,16 @@
 //! The conversation timeline. Upstream: `apps/web/src/components/chat/MessagesTimeline.tsx`,
 //! `TimelineUserMessageRow.tsx`, `TimelineAssistantRows.tsx` and `TimelineRowParts.tsx` at
-//! `UPSTREAM`. This card draws plain-text messages only: Markdown, attachments, timestamps,
-//! message actions, run states and folds land with their own cards.
+//! `UPSTREAM`. Message bodies render as Markdown through [`markdown`] (upstream `ChatMarkdown`),
+//! styled after the `.chat-markdown` rules; attachments, timestamps, message actions, run states
+//! and folds land with their own cards.
 
+mod icons;
+mod markdown;
 mod rows;
+mod scenes;
 
 use rune::{Cx, El, GrowthSpec, ScrollSpec, col, el, text};
-use t3_kernel::{AppState, Feature, Message, MessageRole, Region, View};
+use t3_kernel::{AppState, Feature, Region, View};
 use t3_ui::{Palette, palette, type_scale};
 
 pub const FEATURES: &[Feature] = &[Feature {
@@ -18,10 +22,30 @@ pub const FEATURES: &[Feature] = &[Feature {
 
 pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     ("timeline-messages-default", |_| {}),
-    ("timeline-messages-empty", empty),
-    ("timeline-messages-long-text", long_text),
-    ("timeline-messages-many", many),
+    ("timeline-messages-empty", scenes::empty),
+    ("timeline-messages-long-text", scenes::long_text),
+    ("timeline-messages-many", scenes::many),
+    ("timeline-markdown-default", scenes::markdown_default),
+    ("timeline-markdown-light", scenes::markdown_light),
+    ("timeline-markdown-headings", scenes::markdown_headings),
+    ("timeline-markdown-lists", scenes::markdown_lists),
+    ("timeline-markdown-code", scenes::markdown_code),
+    ("timeline-markdown-table", scenes::markdown_table),
+    ("timeline-markdown-links", scenes::markdown_links),
+    ("timeline-markdown-inline", scenes::markdown_inline),
+    ("timeline-markdown-user", scenes::markdown_user),
+    ("timeline-markdown-empty", scenes::markdown_empty),
+    ("timeline-markdown-long-text", scenes::markdown_long_text),
+    ("timeline-markdown-many", scenes::markdown_many),
 ];
+
+/// UI state only this feature uses.
+#[derive(Default)]
+pub struct MarkdownState {
+    /// Code block keys (`message/block`, see [`markdown::code_key`]) the reader unwrapped.
+    /// Upstream's word-wrap setting defaults to on, so a key here is the exception.
+    pub unwrapped: Vec<String>,
+}
 
 /// `chat-content-lane` max-width: upstream `--chat-content-max-width: 46rem`.
 pub(crate) const LANE_MAX: f32 = 736.0;
@@ -63,7 +87,7 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
             s.model.messages.len(),
             ROW_ESTIMATE,
             |s: &AppState, i| std::borrow::Cow::Borrowed(s.model.messages[i].id.as_str()),
-            move |s: &AppState, i| rows::message_row(s, i, bubble_max),
+            move |s: &AppState, i| rows::message_row(s, i, bubble_max, lane_w),
         );
 
     Some(
@@ -105,68 +129,4 @@ fn empty_state(p: &Palette) -> El {
                 .font(type_scale::SM)
                 .color(p.muted_fg),
         )
-}
-
-fn empty(s: &mut AppState) {
-    s.model.messages.clear();
-}
-
-fn long_text(s: &mut AppState) {
-    s.model.messages = vec![
-        Message {
-            id: "long-user".into(),
-            role: MessageRole::User,
-            text: "The last release notes were hard to scan: every fix sits in one long paragraph, \
-                   so the upgrade checklist and the breaking changes blur together. Could you \
-                   rewrite them as a short summary first, then a section per change with the \
-                   migration step beside it? Keep the version numbers and the links, and leave \
-                   out the internal ticket ids this time.\n\nA second paragraph so the bubble has \
-                   to wrap and grow rather than stay on one line."
-                .into(),
-        },
-        Message {
-            id: "long-assistant".into(),
-            role: MessageRole::Assistant,
-            text: "Here is a tighter structure for the release notes.\n\nSummary: two sentences on \
-                   what changed for people upgrading from the previous version, naming the one \
-                   change that needs action.\n\nBreaking changes: one heading per change, the new \
-                   call beside the old one, and the migration step in a sentence. Everything that \
-                   only renames or moves stays in a short paragraph underneath.\n\nFixes and \
-                   additions follow in separate lists, ordered by what a reader is most likely to \
-                   hit, with links to the pull requests and no internal ticket ids."
-                .into(),
-        },
-    ];
-}
-
-fn many(s: &mut AppState) {
-    let mut messages = Vec::with_capacity(80);
-    for i in 0..70 {
-        // One reply per question, so every assistant message is the terminal reply of its run,
-        // as the meta line below it is drawn for.
-        let user = i % 2 == 0;
-        let text = if user {
-            format!(
-                "Question {}: can you check the {} path and tell me what changed?",
-                i / 2 + 1,
-                ["login", "upload", "settings", "billing"][i % 4]
-            )
-        } else {
-            format!(
-                "Reply {i}: the {} path is fine now. I moved the guard before the first await, \
-                 added a regression test, and ran the suite twice without a failure.",
-                ["login", "upload", "settings", "billing"][i % 4]
-            )
-        };
-        messages.push(Message {
-            id: format!("many-{i}"),
-            role: if user {
-                MessageRole::User
-            } else {
-                MessageRole::Assistant
-            },
-            text,
-        });
-    }
-    s.model.messages = messages;
 }
