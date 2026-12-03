@@ -448,16 +448,18 @@
       ],
       "region": "Timeline",
       "writes": [
-        "features/timeline-markdown/"
+        "features/timeline-messages/"
       ],
       "reads": [
         "apps/web/src/components/ChatMarkdown.tsx",
         "apps/web/src/components/chat/MarkdownCodeBlock.tsx",
-        "apps/web/src/components/chat/MarkdownTable.tsx"
+        "apps/web/src/components/chat/MarkdownTable.tsx",
+        "apps/web/src/index.css (the .chat-markdown rules)"
       ],
       "accept": [
+        "extends features/timeline-messages (no new feature folder): message bodies render through rune-kit's `Markdown` (enable rune-kit's `markdown` feature in that folder's Cargo.toml) wherever upstream renders ChatMarkdown, styled like .chat-markdown",
         "headings, lists, inline code, code blocks with highlighting, tables, links",
-        "uses rune-kit's markdown feature"
+        "new scenes in that feature: timeline-markdown-default and one per construct worth seeing"
       ]
     },
     {
@@ -466,12 +468,12 @@
       "title": "Timeline: tool calls and work log groups",
       "tier": "swarm",
       "deps": [
-        "F-timeline-messages",
+        "F-timeline-markdown",
         "K-001"
       ],
       "region": "Timeline",
       "writes": [
-        "features/timeline-work-log/"
+        "features/timeline-messages/"
       ],
       "reads": [
         "apps/web/src/components/chat/WorkLog.tsx",
@@ -481,6 +483,7 @@
         "packages/client-runtime/src/work-log/presentation.ts"
       ],
       "accept": [
+        "extends features/timeline-messages (no new feature folder): work-log rows sit in the same virtual list",
         "a collapsed tool-call group shows the summary label from work-log/presentation.ts and expands on press"
       ]
     },
@@ -490,13 +493,13 @@
       "title": "Timeline: pending approval row and actions",
       "tier": "swarm",
       "deps": [
-        "F-timeline-messages",
+        "F-timeline-work-log",
         "UI-dialog",
         "K-001"
       ],
       "region": "Timeline",
       "writes": [
-        "features/timeline-approval/"
+        "features/timeline-messages/"
       ],
       "reads": [
         "apps/web/src/components/chat/TimelinePendingApprovalRow.tsx",
@@ -504,6 +507,7 @@
         "apps/web/src/components/chat/ApprovalText.tsx"
       ],
       "accept": [
+        "extends features/timeline-messages (no new feature folder): the approval row sits in the same virtual list",
         "Approve / Deny push intents"
       ]
     },
@@ -589,7 +593,7 @@
         "apps/web/src/components/sidebar/SidebarChrome.tsx"
       ],
       "accept": [
-        "order -10 so it sits above the thread list",
+        "the header (title, search, new folder, new thread) above the thread list (a Feature with order -10) and the footer icon row below it (a second Feature with a high order), as SidebarChrome.tsx",
         "settings button pushes Intent::OpenSettings"
       ]
     },

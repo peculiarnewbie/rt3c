@@ -12,9 +12,11 @@ const S = W + "settings/";
 
 // tier: "strong" = foundation work for a capable model; "swarm" = one feature folder, fixture-only.
 // writes: the only paths the branch may change. reads: upstream files (at UPSTREAM) to port.
-const feature = (id, title, region, reads, deps, accept, { extraDeps = [] } = {}) => ({
+// `folder`: extend an existing feature instead of adding one (timeline rows all live in
+// features/timeline-messages, since features can't call each other).
+const feature = (id, title, region, reads, deps, accept, { extraDeps = [], folder = id } = {}) => ({
   id: `F-${id}`, title, tier: "swarm", deps: [...deps, ...extraDeps], region,
-  writes: [`features/${id}/`], reads, accept,
+  writes: [`features/${folder}/`], reads, accept,
 });
 const primitive = (id, title, reads, accept) => ({
   id: `UI-${id}`, title, tier: "swarm", deps: [],
@@ -69,14 +71,14 @@ const cards = [
     [C + "MessagesTimeline.tsx", C + "TimelineUserMessageRow.tsx", C + "TimelineAssistantRows.tsx", C + "TimelineRowParts.tsx"],
     [], ["virtual_rows; sticks to bottom", "user bubble and assistant row spacing match web"]),
   feature("timeline-markdown", "Timeline: markdown in assistant messages", "Timeline",
-    [W + "ChatMarkdown.tsx", C + "MarkdownCodeBlock.tsx", C + "MarkdownTable.tsx"], ["F-timeline-messages"],
-    ["headings, lists, inline code, code blocks with highlighting, tables, links", "uses rune-kit's markdown feature"]),
+    [W + "ChatMarkdown.tsx", C + "MarkdownCodeBlock.tsx", C + "MarkdownTable.tsx", "apps/web/src/index.css (the .chat-markdown rules)"], ["F-timeline-messages"],
+    ["extends features/timeline-messages (no new feature folder): message bodies render through rune-kit's `Markdown` (enable rune-kit's `markdown` feature in that folder's Cargo.toml) wherever upstream renders ChatMarkdown, styled like .chat-markdown", "headings, lists, inline code, code blocks with highlighting, tables, links", "new scenes in that feature: timeline-markdown-default and one per construct worth seeing"], { folder: "timeline-messages" }),
   feature("timeline-work-log", "Timeline: tool calls and work log groups", "Timeline",
     [C + "WorkLog.tsx", C + "TimelineWorkEntryRow.tsx", C + "TimelineWorkGroupRows.tsx", C + "TimelineToolActivityIcon.tsx", "packages/client-runtime/src/work-log/presentation.ts"],
-    ["F-timeline-messages"], ["a collapsed tool-call group shows the summary label from work-log/presentation.ts and expands on press"], { extraDeps: ["K-001"] }),
+    ["F-timeline-markdown"], ["extends features/timeline-messages (no new feature folder): work-log rows sit in the same virtual list", "a collapsed tool-call group shows the summary label from work-log/presentation.ts and expands on press"], { extraDeps: ["K-001"], folder: "timeline-messages" }),
   feature("timeline-approval", "Timeline: pending approval row and actions", "Timeline",
     [C + "TimelinePendingApprovalRow.tsx", C + "ComposerPendingApprovalActions.tsx", C + "ApprovalText.tsx"],
-    ["F-timeline-messages", "UI-dialog"], ["Approve / Deny push intents"], { extraDeps: ["K-001"] }),
+    ["F-timeline-work-log", "UI-dialog"], ["extends features/timeline-messages (no new feature folder): the approval row sits in the same virtual list", "Approve / Deny push intents"], { extraDeps: ["K-001"], folder: "timeline-messages" }),
   feature("composer", "Composer: prompt box, send and stop", "Composer",
     [C + "ChatComposer.tsx", C + "ComposerSurface.tsx", C + "ComposerPrimaryActions.tsx", "apps/web/src/composerPlaceholder.ts"],
     ["UI-textarea"], ["Enter sends, Shift+Enter newline", "Send becomes Stop while the thread runs", "pushes Intent::SendMessage / StopTurn"]),
@@ -86,7 +88,7 @@ const cards = [
   feature("thread-status", "Thread status indicators (running, needs input, failed)", "Sidebar",
     [W + "ThreadStatusIndicators.tsx", C + "ThreadStatusLine.tsx"], ["UI-spinner"], ["replaces the sidebar's plain status dot with the web indicators"]),
   feature("sidebar-chrome", "Sidebar chrome: header, new thread, search, settings button", "Sidebar",
-    [W + "sidebar/SidebarChrome.tsx"], [], ["order -10 so it sits above the thread list", "settings button pushes Intent::OpenSettings"]),
+    [W + "sidebar/SidebarChrome.tsx"], [], ["the header (title, search, new folder, new thread) above the thread list (a Feature with order -10) and the footer icon row below it (a second Feature with a high order), as SidebarChrome.tsx", "settings button pushes Intent::OpenSettings"]),
   feature("no-active-thread", "Home: no thread selected / no projects", "Timeline",
     [W + "NoActiveThreadState.tsx", W + "NoProjectsHero.tsx"], ["UI-empty"], ["shows only on Route::Home"]),
   feature("command-palette", "Command palette (⌘K): threads, projects, actions", "Overlay",
