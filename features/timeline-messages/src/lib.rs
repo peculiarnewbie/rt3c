@@ -2,9 +2,11 @@
 //! `TimelineUserMessageRow.tsx`, `TimelineAssistantRows.tsx` and `TimelineRowParts.tsx` at
 //! `UPSTREAM`. Message bodies render as Markdown through [`markdown`] (upstream `ChatMarkdown`),
 //! styled after the `.chat-markdown` rules; the work between messages draws through [`work`]
-//! (upstream `WorkLog.tsx`, `TimelineWorkGroupRows.tsx`, `TimelineWorkEntryRow.tsx`). Attachments,
+//! (upstream `WorkLog.tsx`, `TimelineWorkGroupRows.tsx`, `TimelineWorkEntryRow.tsx`); a pending
+//! approval draws through [`approval`] (upstream `TimelinePendingApprovalRow.tsx`). Attachments,
 //! timestamps, message actions, run states and folds land with their own cards.
 
+mod approval;
 mod icons;
 mod markdown;
 mod rows;
@@ -48,6 +50,18 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     ("timeline-markdown-empty", scenes::markdown_empty),
     ("timeline-markdown-long-text", scenes::markdown_long_text),
     ("timeline-markdown-many", scenes::markdown_many),
+    ("timeline-approval-default", scenes::approval_default),
+    ("timeline-approval-empty", scenes::approval_empty),
+    ("timeline-approval-long-text", scenes::approval_long_text),
+    ("timeline-approval-cut-text", scenes::approval_cut_text),
+    ("timeline-approval-many", scenes::approval_many),
+    ("timeline-approval-app-access", scenes::approval_app_access),
+    (
+        "timeline-approval-provider-gone",
+        scenes::approval_provider_gone,
+    ),
+    ("timeline-approval-menu", scenes::approval_menu),
+    ("timeline-approval-light", scenes::approval_light),
 ];
 
 /// UI state only this feature uses.
@@ -105,30 +119,34 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
             move |s: &AppState, i| rows::timeline_row(s, &build[i], bubble_max, lane_w),
         );
 
-    Some(
-        col()
-            .key("timeline-messages")
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .child(
-                col()
-                    .key("timeline-messages/scroll")
-                    .w_full()
-                    .grow(1.0)
-                    .min_h(0.0)
-                    .px(inset)
-                    .scroll(ScrollSpec::stick_bottom())
-                    .child(
-                        col()
-                            .key("timeline-messages/content")
-                            .w_full()
-                            .child(el().key("timeline-messages/header").w_full().h(LIST_EDGE))
-                            .child(list)
-                            .child(el().key("timeline-messages/footer").w_full().h(LIST_EDGE)),
-                    ),
-            ),
-    )
+    let mut root = col()
+        .key("timeline-messages")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .child(
+            col()
+                .key("timeline-messages/scroll")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .px(inset)
+                .scroll(ScrollSpec::stick_bottom())
+                .child(
+                    col()
+                        .key("timeline-messages/content")
+                        .w_full()
+                        .child(el().key("timeline-messages/header").w_full().h(LIST_EDGE))
+                        .child(list)
+                        .child(el().key("timeline-messages/footer").w_full().h(LIST_EDGE)),
+                ),
+        );
+    // An open approval menu hangs off a row inside the scrolling list; it is drawn at the root
+    // so the scroll viewport cannot clip it.
+    if let Some(popup) = approval::popup(s, &p) {
+        root = root.child(popup);
+    }
+    Some(root)
 }
 
 /// Upstream `showsEmptyState`: the list is empty and nothing else fills it.

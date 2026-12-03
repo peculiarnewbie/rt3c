@@ -4,7 +4,7 @@ version = "0.0.1"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Cards F-timeline-messages and F-timeline-markdown: the scrolling conversation, markdown message bodies"
+description = "Cards F-timeline-messages, F-timeline-markdown and F-timeline-approval: the scrolling conversation, markdown message bodies, pending approval rows"
 
 [dependencies]
 rune = { workspace = true }

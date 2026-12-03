@@ -4,10 +4,12 @@
 //! reader can compare against the web app.
 
 use t3_kernel::{
-    AppState, Message, MessageRole, TimelineItem, WorkEntry, WorkIcon, WorkItemKind, WorkStatus,
-    WorkTone, fixture,
+    AppState, ApprovalDecision, ApprovalKind, ApprovalOption, FullAccessOverride, Message,
+    MessageRole, PendingApproval, RequestId, TimelineItem, WorkEntry, WorkIcon, WorkItemKind,
+    WorkStatus, WorkTone, default_approval_options, fixture,
 };
 
+use crate::approval::{ApprovalState, State as ApprovalMenu};
 use crate::work::WorkLogState;
 
 fn message(id: &str, role: MessageRole, text: &str) -> Message {
@@ -461,5 +463,184 @@ pub fn work_error(s: &mut AppState) {
 /// `t-work` in the light theme.
 pub fn work_light(s: &mut AppState) {
     open_work_thread(s);
+    s.dark = false;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Approval scenes: the fixture thread `t-approval` (one command waiting for approval), with the
+// row states a reader can meet: a whole request, an empty one, long text, many requests, app
+// access with a full-access override, a gone provider and the open More menu.
+
+fn open_approval_thread(s: &mut AppState) {
+    fixture::open_thread(s, fixture::APPROVAL_THREAD);
+}
+
+fn approval_entry(id: &str, request: &str, mins_ago: i64) -> WorkEntry {
+    WorkEntry {
+        id: id.into(),
+        run_id: Some("r-a".into()),
+        after_message: Some("a-m1".into()),
+        created_at_ms: fixture::NOW_MS - mins_ago * 60_000,
+        kind: WorkItemKind::ApprovalRequest,
+        icon: WorkIcon::MessageCircle,
+        label: "Approval requested".into(),
+        request: Some(RequestId(request.into())),
+        ..WorkEntry::default()
+    }
+}
+
+/// `t-approval` as it first opens: the migration command waits for an answer.
+pub fn approval_default(s: &mut AppState) {
+    open_approval_thread(s);
+}
+
+/// A request with no detail: the row names the kind instead ("Command approval").
+pub fn approval_empty(s: &mut AppState) {
+    open_approval_thread(s);
+    if let Some(approval) = s.model.approvals.first_mut() {
+        approval.detail = None;
+        approval.reason = None;
+        approval.app_name = None;
+    }
+}
+
+/// A command and a reason long enough to fill the box past its `max-h-40`, with a named
+/// character run (the right-to-left override) and a long unbroken token.
+pub fn approval_long_text(s: &mut AppState) {
+    open_approval_thread(s);
+    if let Some(approval) = s.model.approvals.first_mut() {
+        approval.detail = Some(
+            "pnpm exec sqlite3 data/staging.db <<'SQL'\n\
+             \u{202E}PRAGMA foreign_keys = OFF;\n\
+             BEGIN TRANSACTION;\n\
+             ALTER TABLE uploads ADD COLUMN created_at TEXT NOT NULL DEFAULT (datetime('now'));\n\
+             CREATE INDEX uploads_created_at_idx ON uploads (created_at);\n\
+             UPDATE uploads SET created_at = datetime('now') WHERE created_at IS NULL;\n\
+             CREATE TRIGGER uploads_created_at_default AFTER INSERT ON uploads\n\
+               BEGIN UPDATE uploads SET created_at = datetime('now') WHERE rowid = new.rowid; END;\n\
+             COMMIT;\n\
+             PRAGMA foreign_keys = ON;\n\
+             SQL\n\
+             ./scripts/backfill-created-at.ts --batch-size=5000 --concurrency=4 --dry-run=false\n\
+             a_single_unbroken_token_that_is_long_enough_to_wrap_inside_the_fixed_layout_box_anywhere"
+                .into(),
+        );
+        approval.reason = Some(
+            "Applies 0042_uploads_created_at.sql to the staging database, backfills every existing \
+             row in batches, and installs a trigger for new uploads. The write takes about four \
+             minutes; the app keeps serving reads while it runs."
+                .into(),
+        );
+    }
+}
+
+/// Text past `APPROVAL_TEXT_LIMIT` (100,000 UTF-16 units): the row shows its beginning and its
+/// end, with a note of how much is left out.
+pub fn approval_cut_text(s: &mut AppState) {
+    open_approval_thread(s);
+    if let Some(approval) = s.model.approvals.first_mut() {
+        let mut text = String::with_capacity(100_500);
+        text.push_str("pnpm exec node ./scripts/backfill-created-at.ts --all \\\n");
+        text.push_str(&"x".repeat(100_100));
+        text.push_str("\\\n--commit\n");
+        approval.detail = Some(text);
+        approval.reason = Some("The text is longer than a card draws in full.".into());
+    }
+}
+
+/// Four requests waiting at once: each stands alone in the timeline, in the order they were asked.
+pub fn approval_many(s: &mut AppState) {
+    open_approval_thread(s);
+    let kinds = [
+        ApprovalKind::FileChange,
+        ApprovalKind::FileRead,
+        ApprovalKind::Command,
+    ];
+    let details = [
+        "Edit db/migrations/0042_uploads_created_at.sql",
+        "Read ~/.config/acme/staging.env",
+        "npm run db:backfill -- --env staging",
+    ];
+    for (i, (kind, detail)) in kinds.into_iter().zip(details).enumerate() {
+        let request = format!("req-many-{i}");
+        s.model.work_log.push(approval_entry(
+            &format!("a-many-{i}"),
+            &request,
+            2 - i as i64,
+        ));
+        s.model.approvals.push(PendingApproval {
+            request: RequestId(request),
+            kind,
+            created_at_ms: fixture::NOW_MS - (2 - i as i64) * 60_000,
+            detail: Some(detail.into()),
+            reason: None,
+            app_name: None,
+            options: default_approval_options(),
+            can_respond: true,
+            full_access_override: None,
+        });
+    }
+}
+
+/// An app access request with an app name, a reason and a full-access override, and a provider
+/// option that carries a warning.
+pub fn approval_app_access(s: &mut AppState) {
+    open_approval_thread(s);
+    if let Some(approval) = s.model.approvals.first_mut() {
+        approval.kind = ApprovalKind::AppAccess;
+        approval.detail = Some("Linear (MCP) wants to read this thread's messages.".into());
+        approval.app_name = Some("Linear".into());
+        approval.reason = Some(
+            "The app asked for the thread so it can file the migration as an issue. Access lasts \
+             until the run ends."
+                .into(),
+        );
+        approval.full_access_override = Some(FullAccessOverride::AskRule);
+        approval.options = vec![
+            ApprovalOption {
+                decision: ApprovalDecision::Cancel,
+                label: "Cancel".into(),
+                warning: None,
+            },
+            ApprovalOption {
+                decision: ApprovalDecision::Decline,
+                label: "Decline".into(),
+                warning: None,
+            },
+            ApprovalOption {
+                decision: ApprovalDecision::AcceptForSession,
+                label: "Always allow this session".into(),
+                warning: Some(
+                    "Allows every app in this thread for the rest of the session.".into(),
+                ),
+            },
+            ApprovalOption {
+                decision: ApprovalDecision::Accept,
+                label: "Approve".into(),
+                warning: Some("Shares the whole thread, including earlier turns.".into()),
+            },
+        ];
+    }
+}
+
+/// The provider process is gone: the row says so and offers no answers.
+pub fn approval_provider_gone(s: &mut AppState) {
+    open_approval_thread(s);
+    if let Some(approval) = s.model.approvals.first_mut() {
+        approval.can_respond = false;
+    }
+}
+
+/// The More menu open, above the trigger at the row's end.
+pub fn approval_menu(s: &mut AppState) {
+    open_approval_thread(s);
+    s.slots.get_mut::<ApprovalState>().menu = ApprovalMenu::Open {
+        request: fixture::APPROVAL_REQUEST.into(),
+    };
+}
+
+/// The approval row in the light theme.
+pub fn approval_light(s: &mut AppState) {
+    open_approval_thread(s);
     s.dark = false;
 }
