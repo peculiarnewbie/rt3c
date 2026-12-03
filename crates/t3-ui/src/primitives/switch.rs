@@ -14,7 +14,7 @@
 //! then add `.on_press(..)` to flip it. Space activates a focused switch like any Rune control.
 
 use crate::{Palette, type_scale};
-use rune::{Color, Cursor, Curve, Easing, El, Shadow, Spring, el, row, text};
+use rune::{Cursor, Curve, Easing, El, Shadow, Spring, el, row, text};
 
 /// Upstream's `size` prop. The web app runs above Tailwind's `sm:` breakpoint, so these are its
 /// `sm:` metrics ([`--thumb-size:--spacing(4)`] / `[--thumb-size:--spacing(3.5)]`).
@@ -83,10 +83,7 @@ pub fn switch(p: &Palette, checked: bool, options: SwitchOptions) -> El {
     let thumb_size = size.thumb();
     let thumb = thumb_size - 2.0;
     let travel = thumb_size - 4.0;
-    // `Palette` has no theme flag. Dark is the palette whose `--background` is black (light is
-    // zinc-25), which is how upstream's `dark:data-unchecked:bg-muted-foreground` branch is
-    // chosen here without adding a field to t3-ui.
-    let dark = p.bg == Color::BLACK;
+    let dark = p.dark;
     let track_fill = if checked && !mixed {
         p.primary
     } else {
@@ -102,12 +99,11 @@ pub fn switch(p: &Palette, checked: bool, options: SwitchOptions) -> El {
     };
 
     // `shadow-sm/5`: 0 1px 3px 0 black/5%, 0 1px 2px -1px black/5%.
-    // TODO(t3-ui): a `--shadow-sm/5` token; the palette has no shadow colours.
     let shadow = |blur: f32, spread: f32| Shadow {
         y: 1.0,
         blur,
         spread,
-        color: Color::BLACK.alpha(0.05),
+        color: p.shadow_sm,
         ..Shadow::default()
     };
     let mut thumb_el = el()

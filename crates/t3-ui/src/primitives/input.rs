@@ -97,55 +97,43 @@ fn metrics(size: InputSize, font: InputFont) -> Metrics {
     }
 }
 
-/// The field's fill. Light is `bg-background`; dark is `dark:bg-input/32`. `--input` in the
-/// palette is already flattened opaque, so its 32% tint can't be recovered by mixing it.
-// TODO(t3-ui): a flattened `input/32` token for dark field fills (closest today: `muted`).
+/// The field's fill: `bg-background` in light, `dark:bg-input/32` (both `input_32`).
 fn field_fill(p: &Palette) -> Color {
-    if dark(p) { p.muted } else { p.bg }
+    p.input_32
 }
 
-fn dark(p: &Palette) -> bool {
-    p.bg == Color::BLACK
-}
-
-/// `--ring` is `--primary` in every theme upstream. The palette has no separate ring token.
-// TODO(t3-ui): a `ring` token (it equals `primary` today).
+/// `--ring` in every theme upstream (it equals `--primary` today).
 fn ring(p: &Palette) -> Color {
-    p.primary
+    p.ring
 }
 
 /// The 1 px inner highlight upstream draws with a `::before` (`0 1px black/4%` in light,
 /// `0 -1px white/6%` in dark).
-fn inner_highlight(p: &Palette, fill: Color) -> Shadow {
-    let dark = dark(p);
+fn inner_highlight(p: &Palette, _fill: Color) -> Shadow {
     Shadow {
         x: 0.0,
-        y: if dark { -1.0 } else { 1.0 },
+        y: if p.dark { -1.0 } else { 1.0 },
         blur: 0.0,
         spread: 0.0,
-        color: over(
-            fill,
-            if dark { Color::WHITE } else { Color::BLACK },
-            if dark { 0.06 } else { 0.04 },
-        ),
+        color: p.control_edge,
         inset: true,
     }
 }
 
 /// `shadow-xs/5`: `0 1px 2px 0 rgb(0 0 0 / 5%)`.
-fn drop_shadow() -> Shadow {
+fn drop_shadow(p: &Palette) -> Shadow {
     Shadow {
         x: 0.0,
         y: 1.0,
         blur: 2.0,
         spread: 0.0,
-        color: Color::BLACK.alpha(0.05),
+        color: p.shadow_xs,
         inset: false,
     }
 }
 
 fn invalid_ring_alpha(p: &Palette) -> f32 {
-    if dark(p) { 0.24 } else { 0.16 }
+    if p.dark { 0.24 } else { 0.16 }
 }
 
 fn focus_border(p: &Palette, fill: Color, invalid: bool) -> Color {
@@ -358,7 +346,7 @@ impl Input {
 
         if !self.disabled {
             frame = frame
-                .box_shadow(drop_shadow())
+                .box_shadow(drop_shadow(&p))
                 .box_shadow(inner_highlight(&p, fill));
         } else {
             frame = frame.layer_opacity(0.64);
@@ -515,9 +503,8 @@ impl InputGroup {
         };
         let (border, frame_fill) = match self.variant {
             InputGroupVariant::Default => (p.input, fill),
-            // `dropdown-glass`: a blurred popover fill with foreground at 10% as its border.
-            // TODO(t3-ui): a `dropdown-glass` fill token (`popover` is the closest opaque token).
-            InputGroupVariant::Popover => (over(p.popover, p.fg, 0.10), p.popover),
+            // `dropdown-glass`: the flattened popover glass with foreground at 10% as its border.
+            InputGroupVariant::Popover => (over(p.popover, p.fg, 0.10), p.dropdown_glass),
             InputGroupVariant::Ghost => (Color::TRANSPARENT, Color::TRANSPARENT),
         };
 
@@ -542,7 +529,7 @@ impl InputGroup {
                     .focus_within_flat();
                 if !disabled {
                     frame = frame
-                        .box_shadow(drop_shadow())
+                        .box_shadow(drop_shadow(&p))
                         .box_shadow(inner_highlight(&p, fill));
                 }
             }

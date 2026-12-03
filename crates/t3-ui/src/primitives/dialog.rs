@@ -16,7 +16,7 @@
 
 use crate::palette::over;
 use crate::{Palette, type_scale};
-use rune::{Color, El, Icon, ScrollSpec, Shadow, col, el, icon, row, text};
+use rune::{El, Icon, ScrollSpec, Shadow, col, el, icon, row, text};
 use std::rc::Rc;
 
 /// Upstream `max-w-lg`: 32 rem.
@@ -221,9 +221,8 @@ fn surface(
             let mut boxed = popup
                 .w_full()
                 // `dialog-glass border`: an 80% background tinted glass over the blurred
-                // window, upstream's flat 1 px border and its `0 24px 64px -24px` shadow.
-                // TODO(t3-ui): the dark variant's `0 24px 72px -20px black/90` and
-                // `inset 0 1px white/4%`; Palette has no light/dark flag to pick them.
+                // window, upstream's flat 1 px border and its shadow (`shadow_dialog` carries
+                // the dark variant's black/90%).
                 .fill(p.bg.alpha(0.80))
                 .backdrop_blur(12.0)
                 .border(1.0, p.border)
@@ -232,17 +231,19 @@ fn surface(
                 .clip_rounded(RADIUS)
                 .box_shadow(Shadow {
                     y: 24.0,
-                    blur: 64.0,
-                    spread: -24.0,
-                    color: Color::BLACK.alpha(0.65),
+                    blur: if p.dark { 72.0 } else { 64.0 },
+                    spread: if p.dark { -20.0 } else { -24.0 },
+                    color: p.shadow_dialog,
                     ..Shadow::default()
-                })
-                .box_shadow(Shadow {
+                });
+            if p.dark {
+                boxed = boxed.box_shadow(Shadow {
                     y: 1.0,
-                    color: Color::WHITE.alpha(0.04),
+                    color: p.dialog_inset,
                     inset: true,
                     ..Shadow::default()
                 });
+            }
             if let Some(width) = options.max_width {
                 boxed = boxed.max_w(width);
             }
@@ -274,11 +275,10 @@ fn layer_root(p: &Palette, options: &DialogOptions, popup: El) -> El {
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .fill(if media {
             // `DIALOG_MEDIA_BACKDROP_CLASS`: `bg-black/75 backdrop-blur-none`.
-            // TODO(t3-ui): a `dialog-media-backdrop` token; black is not in Palette.
-            Color::BLACK.alpha(0.75)
+            p.media_backdrop
         } else {
             // `dialog-backdrop`: `background` at 60% (64% dark) behind a 4 px blur.
-            p.bg.alpha(0.62)
+            p.dialog_backdrop
         });
     let scrim = if media { scrim } else { scrim.backdrop_blur(4.0) };
 
@@ -323,11 +323,10 @@ pub fn alert_header(key: impl Into<String>) -> El {
     col().key(key).gap(GAP).padding(PAD).min_h(0.0)
 }
 
-/// `DialogTitle` / `AlertDialogTitle`: `wrap-anywhere font-semibold text-xl` (20 px).
-/// TODO(t3-ui): a text-xl (20 px) semibold style; `TITLE` is the closest (14 px, 600).
+/// `DialogTitle` / `AlertDialogTitle`: `wrap-anywhere font-semibold text-xl`.
 pub fn title(p: &Palette, label: impl Into<String>) -> El {
     text(label)
-        .font(type_scale::TITLE)
+        .font(type_scale::XL_SEMIBOLD)
         .color(p.fg)
         .wrap_anywhere()
 }
@@ -620,7 +619,7 @@ pub fn story(p: &Palette) -> El {
 fn stage(p: &Palette, caption: &str, media: bool, popup: El) -> El {
     let scrim = el()
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .fill(if media { Color::BLACK.alpha(0.75) } else { p.bg.alpha(0.62) });
+        .fill(if media { p.media_backdrop } else { p.dialog_backdrop });
     let scrim = if media { scrim } else { scrim.backdrop_blur(4.0) };
     let viewport = if media {
         col().w_full().px(16.0).pt(24.0).pb(24.0).center()

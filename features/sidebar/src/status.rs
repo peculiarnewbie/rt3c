@@ -234,6 +234,19 @@ pub fn snooze_wake_label(until_ms: i64, now_ms: i64) -> String {
     }
 }
 
+/// `deriveProjectIdentity`'s colour: the name (NFKC, trimmed, lowercased; `"project"` when
+/// empty) folded with `index * 31 + codePoint` modulo the 18 project colours. Rust's standard
+/// library has no NFKC; names whose only special forms are Latin are unaffected.
+pub fn project_color_index(name: &str) -> usize {
+    let mut seed = name.trim().to_lowercase();
+    if seed.is_empty() {
+        seed = "project".into();
+    }
+    seed.chars().fold(0usize, |index, glyph| {
+        (index * 31 + glyph as usize) % 18
+    })
+}
+
 /// `projectMonogram` for names in Latin letters and digits: the first word's initial, then the
 /// first digit after it, else the last word's initial, else the first word's last letter.
 /// Upstream also handles grapheme clusters and Brahmic conjuncts; this splits on `char`s.
@@ -448,5 +461,13 @@ mod tests {
         assert_eq!(project_monogram("\u{df}2"), "S2");
         assert_eq!(project_monogram("acme-web"), "AW");
         assert_eq!(project_monogram("  "), "PR");
+    }
+
+    #[test]
+    fn project_colors_follow_the_name_hash() {
+        assert_eq!(project_color_index("Paseo"), 2);
+        assert_eq!(project_color_index("OpenLess"), 15);
+        assert_eq!(project_color_index("web2 app"), 7);
+        assert_eq!(project_color_index("  "), 15);
     }
 }

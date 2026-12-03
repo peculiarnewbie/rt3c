@@ -23,7 +23,6 @@ use rune::{Align, Color, El, HasPopup, Icon, ScrollSpec, Shadow, Side, TextStyle
 
 /// `--glass-opacity: 80%`: `dropdown-glass` mixes `--popover` 18% into `popover/80%`, an
 /// 83.6% opaque surface. [`over`] flattens it onto the page behind it, as the palette does.
-const GLASS_ALPHA: f32 = 0.18 + 0.82 * 0.8;
 
 /// `selectTriggerVariants({ size })` at desktop width (`sm:` overrides).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -110,23 +109,9 @@ fn metrics(size: SelectSize) -> Metrics {
     }
 }
 
-/// The dark palette's canvas is true black (`--background: #000`), which is what its extra
-/// dark-only rules key off here. The palette does not carry a `dark` flag.
-fn is_dark(p: &Palette) -> bool {
-    p.bg == Color::BLACK
-}
-
-/// `bg-background dark:bg-input/32`: light is the page itself. Dark's 3.5% white tint has no
-/// palette token; `muted` is 3% white, the closest.
-// TODO(t3-ui): a flattened `input/32` token for dark control fills.
+/// `bg-background dark:bg-input/32`, flattened into `input_32` for both themes.
 fn trigger_fill(p: &Palette) -> Color {
-    if is_dark(p) { p.muted } else { p.bg }
-}
-
-/// `dropdown-glass`: `--popover` at 83.6% over the page, then the 1 pt
-/// `contrast-foreground/10%` border and the selected/highlighted fills layered on top.
-fn menu_fill(p: &Palette) -> Color {
-    over(p.bg, p.popover, GLASS_ALPHA)
+    p.input_32
 }
 
 /// [`Select::new`] and the parts it builds. The trigger goes where the field belongs; the
@@ -348,7 +333,7 @@ impl Select {
         // page, which is what `p.input` is flattened onto).
         let border = if ghost {
             Color::TRANSPARENT
-        } else if is_dark(p) {
+        } else if p.dark {
             over(fill, Color::WHITE, 0.11)
         } else {
             p.input
@@ -419,25 +404,16 @@ impl Select {
             // `shadow-xs/5` plus the `before:` inset hairline, dropped while focus is inside.
             // `focus-visible:ring-[3px] ring-inset` is `--ring` at the class's 24% opacity.
             let mut t = t
-                .box_shadow(Shadow { y: 1.0, blur: 2.0, color: Color::BLACK.alpha(0.05), ..Shadow::default() })
-                .focus_border(p.primary)
-                .focus_ring(3.0, -3.0, p.primary.alpha(0.24))
+                .box_shadow(Shadow { y: 1.0, blur: 2.0, color: p.shadow_xs, ..Shadow::default() })
+                .focus_border(p.ring)
+                .focus_ring(3.0, -3.0, p.ring.alpha(0.24))
                 .focus_within_flat();
-            t = if is_dark(p) {
-                t.box_shadow(Shadow {
-                    y: -1.0,
-                    color: Color::WHITE.alpha(0.06),
-                    inset: true,
-                    ..Shadow::default()
-                })
-            } else {
-                t.box_shadow(Shadow {
-                    y: 1.0,
-                    color: Color::BLACK.alpha(0.04),
-                    inset: true,
-                    ..Shadow::default()
-                })
-            };
+            t = t.box_shadow(Shadow {
+                y: if p.dark { -1.0 } else { 1.0 },
+                color: p.control_edge,
+                inset: true,
+                ..Shadow::default()
+            });
             t
         }
     }
@@ -464,7 +440,7 @@ fn menu_with(
     width: Option<f32>,
     choose: Option<&Choose>,
 ) -> El {
-    let fill = menu_fill(p);
+    let fill = p.dropdown_glass;
     let border = over(fill, p.fg, 0.1);
     let total = entries.iter().filter(|e| matches!(e, SelectEntry::Option(_))).count();
     let mut index = 0;
@@ -506,10 +482,10 @@ fn menu_with(
         .radius(8.0)
         // `0 16px 40px -18px black/55%`, or `0 18px 44px -18px black/80%` in dark.
         .box_shadow(Shadow {
-            y: if is_dark(p) { 18.0 } else { 16.0 },
-            blur: if is_dark(p) { 44.0 } else { 40.0 },
+            y: if p.dark { 18.0 } else { 16.0 },
+            blur: if p.dark { 44.0 } else { 40.0 },
             spread: -18.0,
-            color: Color::BLACK.alpha(if is_dark(p) { 0.8 } else { 0.55 }),
+            color: p.shadow_menu,
             ..Shadow::default()
         })
         .child(list);
@@ -555,7 +531,7 @@ fn item(
         // `data-highlighted:bg-accent`: light's `--accent` is zinc-100. Dark's accent is white
         // at 4%, so it has to be flattened onto this glass, not taken as `p.accent` (which is
         // flattened onto the page behind the menu).
-        let highlight = if is_dark(p) { over(surface, p.fg, 0.04) } else { p.accent };
+        let highlight = if p.dark { over(surface, p.fg, 0.04) } else { p.accent };
         option_row = option_row.fill(highlight).focus_highlight(highlight);
     } else if selected {
         option_row = option_row.fill(over(surface, p.fg, 0.08));

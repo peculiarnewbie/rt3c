@@ -15,7 +15,7 @@
 
 use crate::palette::over;
 use crate::{Palette, type_scale};
-use rune::{Color, El, Shadow, TextEdit, TextStyle, auto_grow, col, text_input};
+use rune::{El, Shadow, TextEdit, TextStyle, auto_grow, col, text_input};
 
 /// `text-sm` with Tailwind's 20 px line height (Rune's default is 1.25em, 17.5 px).
 const FIELD_TEXT: TextStyle = type_scale::SM.lh(20.0);
@@ -164,12 +164,10 @@ impl<'a> Textarea<'a> {
 
     /// The field inside its bordered box.
     pub fn build(self, p: &Palette) -> El {
-        // Upstream is `bg-background` in light and `dark:bg-input/32`; the palette has no theme
-        // flag, so read dark from its true-black canvas. `over` flattens the CSS `x / 32%`
-        // fill the way the palette flattens every other alpha colour.
-        // TODO(t3-ui): a theme flag on Palette.
-        let dark = p.bg == Color::BLACK;
-        let fill = if dark { over(p.bg, p.input, 0.32) } else { p.bg };
+        // Upstream is `bg-background` in light and `dark:bg-input/32`, which the palette
+        // flattens for both themes (`input_32` is the page itself in light).
+        let dark = p.dark;
+        let fill = p.input_32;
 
         let rest_border = if self.invalid {
             over(fill, p.destructive, 0.36)
@@ -179,15 +177,13 @@ impl<'a> Textarea<'a> {
         let focus_border = if self.invalid {
             over(fill, p.destructive, 0.64)
         } else {
-            p.primary
+            p.ring
         };
-        // `ring-ring/24`, or `ring-destructive/16` (`/24` in dark) when invalid. `--ring` is
-        // `--primary` upstream and the palette has no ring token.
-        // TODO(t3-ui): a `ring` palette token.
+        // `ring-ring/24`, or `ring-destructive/16` (`/24` in dark) when invalid.
         let ring = if self.invalid {
             over(fill, p.destructive, if dark { 0.24 } else { 0.16 })
         } else {
-            over(fill, p.primary, 0.24)
+            over(fill, p.ring, 0.24)
         };
         let show_focus = self.focused && !self.disabled;
         let border = if show_focus { focus_border } else { rest_border };
@@ -237,16 +233,12 @@ impl<'a> Textarea<'a> {
 
         if !show_focus && !self.invalid && !self.disabled {
             // `shadow-xs/5` outside, and the before-layer's `0 1px black/4%`
-            // (`0 -1px white/6%` in dark) inside the border.
+            // (`0 -1px white/6%` in dark) inside the border, both palette tokens.
             shell = shell
-                .shadow(1.0, 2.0, over(p.bg, Color::BLACK, 0.05))
+                .shadow(1.0, 2.0, p.shadow_xs)
                 .box_shadow(Shadow {
                     y: if dark { -1.0 } else { 1.0 },
-                    color: over(
-                        fill,
-                        if dark { Color::WHITE } else { Color::BLACK },
-                        if dark { 0.06 } else { 0.04 },
-                    ),
+                    color: p.control_edge,
                     inset: true,
                     ..Shadow::default()
                 });

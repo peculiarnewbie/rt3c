@@ -14,7 +14,8 @@ use t3_kernel::{AppState, Intent, View};
 use t3_ui::{Palette, palette, type_scale};
 
 use crate::ChromeState;
-use crate::icons;
+use crate::icons::WORDMARK;
+use t3_ui::icons;
 
 pub(super) fn view(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
     let p = palette(s.dark);
@@ -52,16 +53,14 @@ fn brand_row(p: &Palette) -> El {
                 .center_y()
                 .focus_ring(2.0, -2.0, p.primary)
                 .child(
-                    icon(&icons::WORDMARK, 16.84)
+                    icon(&WORDMARK, 16.84)
                         .key("sidebar-chrome/wordmark")
                         .color(p.sidebar_fg),
                 )
                 .child(
                     text("Code")
                         .key("sidebar-chrome/wordmark-code")
-                        // `tracking-tight` is -0.025em; `type_scale` has no tracked style yet.
-                        // TODO(t3-ui): a `tracking-tight` text style.
-                        .font(type_scale::SM_MEDIUM.tracking(-0.35))
+                        .font(type_scale::SM_MEDIUM_TIGHT)
                         .color(p.sidebar_muted_fg),
                 ),
         )
@@ -82,13 +81,11 @@ fn tools_row(s: &AppState, p: &Palette) -> El {
         .hover_group()
         .hover_fill(p.sidebar_row_hover)
         // focus-within:ring-1 ring-inset ring-ring/70
-        // TODO(t3-ui): --ring at 70%; the palette has `primary` at full opacity.
-        .focus_within_ring(1.0, -1.0, p.primary)
+        .focus_within_ring(1.0, -1.0, p.sidebar_ring)
         .child(
             icon(&icons::SEARCH, 16.0)
                 .key("sidebar-chrome/search-icon")
-                // TODO(t3-ui): --sidebar-icon-color (muted at 85% over the sidebar).
-                .color(p.sidebar_muted_fg)
+                .color(p.sidebar_icon)
                 .group_color(p.sidebar_fg),
         )
         .child(search_input(s, p));
@@ -176,8 +173,7 @@ fn clear_button(p: &Palette) -> El {
         .child(
             icon(&icons::X, 12.0)
                 .key("sidebar-chrome/search-clear-icon")
-                // TODO(t3-ui): --sidebar-icon-color (muted at 85% over the sidebar).
-                .color(p.sidebar_muted_fg)
+                .color(p.sidebar_icon)
                 .group_color(p.sidebar_fg),
         )
 }
@@ -238,8 +234,7 @@ fn icon_button(p: &Palette, key: &str, label: &str, mark: &'static rune::Icon) -
         .child(
             icon(mark, 16.0)
                 .key(format!("{key}/icon"))
-                // TODO(t3-ui): --sidebar-icon-color (muted at 85% over the sidebar).
-                .color(p.sidebar_muted_fg)
+                .color(p.sidebar_icon)
                 .group_color(p.sidebar_fg),
         )
 }

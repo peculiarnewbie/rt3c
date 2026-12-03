@@ -32,9 +32,8 @@
 //! 768 px. `text-balance` has no Rune equivalent, so descriptions wrap greedily.
 
 use super::base::{ButtonVariant, button};
-use crate::palette::over;
-use crate::Palette;
-use rune::{Align, Color, El, Icon, Shadow, col, el, icon, row, text};
+use crate::{Palette, type_scale};
+use rune::{Align, El, Icon, Shadow, col, el, icon, row, text};
 
 /// `Empty`'s size variants: the desktop (`md:`) values of `emptySizeClassName`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -154,43 +153,37 @@ pub fn empty_content() -> El {
     col().w_full().min_w(0.0).max_w(384.0).items_center().gap(16.0)
 }
 
-// TODO(t3-ui): `text-xl` (20 pt/28 pt, 600), compact's `text-[1.0625rem]` (17 pt/24 pt),
-// hero's `text-2xl sm:text-3xl` (30 pt/36 pt at desktop), and descriptions' `text-sm` (14 pt/20
-// pt) and compact's `text-[0.8125rem] leading-[1.125rem]` (13 pt/18 pt) have no `type_scale`
-// entries yet; these mirror the upstream metrics until they do.
 fn title_style(size: EmptySize) -> rune::TextStyle {
     match size {
-        EmptySize::Compact => rune::TextStyle::new(17.0, 600.0).lh(24.0),
-        EmptySize::Default => rune::TextStyle::new(20.0, 600.0).lh(28.0),
-        EmptySize::Hero => rune::TextStyle::new(30.0, 600.0).lh(36.0),
+        EmptySize::Compact => type_scale::TITLE_MD,
+        EmptySize::Default => type_scale::XL_SEMIBOLD,
+        EmptySize::Hero => type_scale::TITLE_HERO,
     }
 }
 
 fn description_style(size: EmptySize) -> rune::TextStyle {
     match size {
-        EmptySize::Compact => rune::TextStyle::new(13.0, 400.0).lh(18.0),
-        EmptySize::Default | EmptySize::Hero => rune::TextStyle::new(14.0, 400.0).lh(20.0),
+        EmptySize::Compact => type_scale::SM_TIGHT,
+        EmptySize::Default | EmptySize::Hero => type_scale::SM,
     }
 }
 
 /// The front card of `EmptyMedia variant="icon"`: `size-9 rounded-md border bg-card
 /// text-foreground shadow-sm/5`.
 fn media_card(p: &Palette) -> El {
-    // `shadow-sm/5` is Tailwind's two-layer `sm` shadow at 5% black. TODO(t3-ui): a flattened
-    // shadow token; flattening it onto `bg` follows palette.rs.
-    let drop = over(p.bg, Color::BLACK, 0.05);
+    // `shadow-sm/5` is Tailwind's two-layer `sm` shadow at 5% black.
     card(p)
         .box_shadow(Shadow {
             y: 1.0,
             blur: 3.0,
-            color: drop,
+            color: p.shadow_sm,
             ..Shadow::default()
         })
         .box_shadow(Shadow {
             y: 1.0,
             blur: 2.0,
             spread: -1.0,
-            color: drop,
+            color: p.shadow_sm,
             ..Shadow::default()
         })
 }
@@ -214,42 +207,19 @@ fn media_ghost(p: &Palette, left: bool) -> El {
 }
 
 /// The 36 pt `rounded-md border bg-card` box the icon sits in, with the `before:` inner edge the
-/// variant gives all three cards: `shadow-[0_1px_--color-black/4%]` in light and
-/// `dark:shadow-[0_-1px_--color-white/6%]` in dark. TODO(t3-ui): the inner edge tints
-/// (`--color-black/4%`, `--color-white/6%`) have no palette token.
+/// variant gives all three cards: `0 1px black/4%` in light and `0 -1px white/6%` in dark.
 fn card(p: &Palette) -> El {
-    // TODO(t3-ui): a `--border` flattened over card surfaces. `p.border` is flattened onto the
-    // page background; on a card, dark's white/8% border composites over the card fill instead.
-    let border = if is_dark(p) {
-        over(p.card, Color::WHITE, 0.08)
-    } else {
-        p.border
-    };
     el().size(36.0, 36.0)
         .center()
         .radius(6.0)
         .fill(p.card)
-        .border(1.0, border)
-        .box_shadow(if is_dark(p) {
-            Shadow {
-                y: 1.0,
-                color: over(p.card, Color::WHITE, 0.06),
-                inset: true,
-                ..Shadow::default()
-            }
-        } else {
-            Shadow {
-                y: -1.0,
-                color: over(p.card, Color::BLACK, 0.04),
-                inset: true,
-                ..Shadow::default()
-            }
+        .border(1.0, p.card_border)
+        .box_shadow(Shadow {
+            y: if p.dark { -1.0 } else { 1.0 },
+            color: p.card_edge,
+            inset: true,
+            ..Shadow::default()
         })
-}
-
-/// Whether the palette is the dark theme, read from the card surface both themes define.
-fn is_dark(p: &Palette) -> bool {
-    p.card.luminance() < 0.5
 }
 
 /// Every size and media variant: compact with the icon card, default with plain media and an
