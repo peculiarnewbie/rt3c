@@ -103,7 +103,8 @@
       "tier": "strong",
       "deps": [],
       "writes": [
-        "crates/t3-kernel/"
+        "crates/t3-kernel/",
+        "apps/desktop/src/intents.rs"
       ],
       "reads": [
         "packages/contracts/src/orchestrationV2.ts",

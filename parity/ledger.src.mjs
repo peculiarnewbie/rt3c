@@ -40,7 +40,7 @@ const cards = [
     writes: ["parity/", "crates/t3-ui/src/primitives/base.rs", "crates/t3-ui/src/palette.rs", "crates/t3-ui/src/type_scale.rs", "crates/t3-ui/src/lib.rs", "crates/t3-ui/assets/", "crates/t3-kernel/src/fixture.rs", "apps/desktop/src/lib.rs"], reads: [UI + "button.tsx", "apps/web/src/index.css", "apps/web/src/components/DevReplayHost.tsx"],
     accept: ["`node parity/capture.mjs <case>` screenshots T3 web (dev server, Replay provider) seeded like t3_kernel::fixture", "`node parity/diff.mjs <case>` writes web | rune | diff PNGs and a pixel-diff %", "palette and button verified against web in both themes"] },
   { id: "K-001", title: "Model: work entries, pending approvals, providers/models and turn diffs", tier: "strong", deps: [],
-    writes: ["crates/t3-kernel/"], reads: ["packages/contracts/src/orchestrationV2.ts", "packages/contracts/src/provider.ts", "packages/contracts/src/checkpointDiff.ts"],
+    writes: ["crates/t3-kernel/", "apps/desktop/src/intents.rs"], reads: ["packages/contracts/src/orchestrationV2.ts", "packages/contracts/src/provider.ts", "packages/contracts/src/checkpointDiff.ts"],
     accept: ["view-model structs and fixture data for each, so the swarm cards that need them can start", "no feature code"] },
   { id: "F-sidebar", title: "Sidebar: projects and their threads (worked example)", tier: "swarm", deps: [], region: "Sidebar",
     writes: ["features/sidebar/"], reads: [W + "Sidebar.tsx", W + "sidebar/SidebarThreadRow.tsx"], accept: ["reference implementation for cards"] },
