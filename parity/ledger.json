@@ -231,7 +231,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-spinner",
       "title": "Spinner",
       "tier": "swarm",
