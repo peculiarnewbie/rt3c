@@ -5,6 +5,7 @@ pub fn features() -> Vec<t3_kernel::Feature> {
     all.extend_from_slice(t3_feature_chat_header::FEATURES);
     all.extend_from_slice(t3_feature_command_palette::FEATURES);
     all.extend_from_slice(t3_feature_composer::FEATURES);
+    all.extend_from_slice(t3_feature_diff_panel::FEATURES);
     all.extend_from_slice(t3_feature_no_active_thread::FEATURES);
     all.extend_from_slice(t3_feature_settings_appearance::FEATURES);
     all.extend_from_slice(t3_feature_settings_shell::FEATURES);
@@ -19,6 +20,7 @@ pub fn scenes() -> Vec<(&'static str, fn(&mut t3_kernel::AppState))> {
     all.extend_from_slice(t3_feature_chat_header::SCENES);
     all.extend_from_slice(t3_feature_command_palette::SCENES);
     all.extend_from_slice(t3_feature_composer::SCENES);
+    all.extend_from_slice(t3_feature_diff_panel::SCENES);
     all.extend_from_slice(t3_feature_no_active_thread::SCENES);
     all.extend_from_slice(t3_feature_settings_appearance::SCENES);
     all.extend_from_slice(t3_feature_settings_shell::SCENES);
