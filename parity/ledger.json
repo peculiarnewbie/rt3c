@@ -76,7 +76,12 @@
       "writes": [
         "parity/",
         "crates/t3-ui/src/primitives/base.rs",
-        "crates/t3-ui/src/palette.rs"
+        "crates/t3-ui/src/palette.rs",
+        "crates/t3-ui/src/type_scale.rs",
+        "crates/t3-ui/src/lib.rs",
+        "crates/t3-ui/assets/",
+        "crates/t3-kernel/src/fixture.rs",
+        "apps/desktop/src/lib.rs"
       ],
       "reads": [
         "apps/web/src/components/ui/button.tsx",

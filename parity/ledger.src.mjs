@@ -35,7 +35,7 @@ const cards = [
     reads: ["packages/client-runtime/src/connection/supervisor.ts", "packages/client-runtime/src/state/threads.ts", "docs/internals/09_connection-runtime.md"],
     accept: ["explicit state machine (enum State + step) for connect/backoff/probe", "sidebar fills from a live server; selecting a thread streams its messages", "Intent::SendMessage and StopTurn reach the server"] },
   { id: "UI-000", title: "Parity capture: screenshot T3 web on the fixture and diff against rt3c", tier: "strong", deps: [],
-    writes: ["parity/", "crates/t3-ui/src/primitives/base.rs", "crates/t3-ui/src/palette.rs"], reads: [UI + "button.tsx", "apps/web/src/index.css", "apps/web/src/components/DevReplayHost.tsx"],
+    writes: ["parity/", "crates/t3-ui/src/primitives/base.rs", "crates/t3-ui/src/palette.rs", "crates/t3-ui/src/type_scale.rs", "crates/t3-ui/src/lib.rs", "crates/t3-ui/assets/", "crates/t3-kernel/src/fixture.rs", "apps/desktop/src/lib.rs"], reads: [UI + "button.tsx", "apps/web/src/index.css", "apps/web/src/components/DevReplayHost.tsx"],
     accept: ["`node parity/capture.mjs <case>` screenshots T3 web (dev server, Replay provider) seeded like t3_kernel::fixture", "`node parity/diff.mjs <case>` writes web | rune | diff PNGs and a pixel-diff %", "palette and button verified against web in both themes"] },
   { id: "K-001", title: "Model: work entries, pending approvals, providers/models and turn diffs", tier: "strong", deps: [],
     writes: ["crates/t3-kernel/"], reads: ["packages/contracts/src/orchestrationV2.ts", "packages/contracts/src/provider.ts", "packages/contracts/src/checkpointDiff.ts"],
