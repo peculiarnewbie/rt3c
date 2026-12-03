@@ -10,7 +10,7 @@ The work is a queue of cards in `parity/ledger.json`. A card names the upstream 
 ## The loop
 
 1. `node scripts/cards.mjs ready --tier swarm` lists cards that can start.
-2. For each, mark it `doing` and start an agent in its own worktree off `main` with `node scripts/cards.mjs brief <ID>` as the whole prompt. From T3 Code: `delegate_task` with provider `opencode`, model `opencode-go/deepseek-v4.1-flash`, variant `max`, `isolation: "worktree"`; up to 20 per batch.
+2. For each, mark it `doing` and start an agent in its own worktree off `main` with `node scripts/cards.mjs brief <ID>` as the whole prompt. In T3 Code, run this from an orchestrator thread in the rt3c project (`delegate_task` only starts children in the calling thread's project): `delegate_task` with `isolation: "worktree"`, and target provider `opencode`, model `opencode-go/deepseek-v4.1-flash`, option `variant: max` for swarm cards, or `claudeAgent` / `claude-opus-5-5` for strong cards. Up to 20 per batch. Strong cards may have a hand-written brief in `parity/cards/<ID>.md`, which `brief` prints instead of the generated one.
 3. When an agent finishes, check its branch with `CARD=<ID> node scripts/guardrails.mjs --base main` and `cargo build -p rt3c`, and look at its scenes' snapshots. Mark it `review`.
 4. A reviewer (a stronger model or a person) compares the snapshots with upstream and merges. After merging, run `node scripts/sync-features.mjs` on `main` and commit, then mark the card `done`.
 5. A card that fails goes back to `todo` with the failure appended to its brief on the next attempt. A card whose agent reports "Blocked on" becomes `blocked`, and the blocker becomes a new strong card.

@@ -4,7 +4,7 @@
 //   node scripts/cards.mjs brief <ID>             the full prompt to hand an agent for one card
 //   node scripts/cards.mjs set <ID> <status>      todo | doing | review | done | blocked
 //   node scripts/cards.mjs board                  every card with its status
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,7 +23,21 @@ function brief(c) {
 		? "crates/t3-ui/src/primitives/base.rs (how a primitive is shaped)"
 		: "features/sidebar/ (the worked example: FEATURES, SCENES, a state slot, intents)";
 	const id = c.id.replace(/^(F|UI)-/, "");
-	const scene = c.id.startsWith("UI-") ? "ui-gallery" : `${id}-default`;
+	const ui = c.id.startsWith("UI-");
+	const scene = ui ? "ui-gallery" : `${id}-default`;
+	const generated = ui
+		? ""
+		: `\nAlso allowed: apps/desktop/src/features_gen.rs, the feature block of apps/desktop/Cargo.toml and
+Cargo.lock, which change when you run \`node scripts/sync-features.mjs\` after creating your folder.`;
+	const look = ui
+		? `- \`target/debug/rt3c --snap /tmp/${c.id}.png --scene ui-gallery --size 700x900\` renders it; look at the PNG
+  and fix what differs from upstream. Do the same with \`--scene ui-gallery-light\`.`
+		: `- SCENES has "${scene}" plus one scene per state worth seeing (empty, long text, many items).
+- \`target/debug/rt3c --snap /tmp/${c.id}.png --scene ${scene}\` renders it; look at the PNG and fix what
+  differs from upstream. Also check \`--scene light\`.`;
+	const region = c.region
+		? `- Your feature draws in Region::${c.region}.${["ChatHeader", "Timeline", "Composer"].includes(c.region) ? " Draw nothing (return None) when no thread is selected, unless the card says otherwise." : ""}`
+		: "";
 	return `You are implementing one card of rt3c, T3 Code's client rewritten in Rust on the Rune UI framework.
 Work only in this git worktree. Read AGENTS.md first; it is short and its rules are strict.
 Upstream paths below are relative to /home/bolt/git/refs/t3code-upstream; every other path is relative to
@@ -39,10 +53,11 @@ Rune takes many minutes to compile from scratch, so reuse the main checkout's bu
 ${c.reads.map((r) => `- ${r}`).join("\n")}
 Read these files fully before writing anything. Match what a user sees: layout, spacing, colours, text,
 and behaviour. Ignore React-only plumbing (hooks, contexts, memoisation). Cite the upstream file in a
-comment at the top of each file you write.
+comment at the top of each file you write. Where upstream shows things rt3c has no data for yet,
+build what you can and list the rest under "still differs".
 
 ## You may change only
-${c.writes.map((w) => `- ${w}`).join("\n")}
+${c.writes.map((w) => `- ${w}`).join("\n")}${generated}
 Any other path fails review automatically. If you need something outside these paths (a new field on
 the model, a primitive that does not exist, a new Intent), stop and write it under "Blocked on" in your
 final message instead of working around it.
@@ -51,14 +66,14 @@ final message instead of working around it.
 - ${example}
 - crates/t3-ui (palette, type_scale, primitives): use these for every colour, size and font.
 - crates/t3-kernel (AppState, Model, Intent, Slots, Region): the only API a feature talks to.
-${c.region ? `- Your feature draws in Region::${c.region}.` : ""}
+${region}
+- Rune's docs: /home/bolt/git/refs/rune/crates/rune/README.md (layout, virtual_rows, scroll, key routing).
 
 ## Done means all of these
 ${c.accept.map((a) => `- ${a}`).join("\n")}
 - \`cargo build -p rt3c\` succeeds with no warnings from your files.
-- \`node scripts/guardrails.mjs --base main\` passes (run with CARD=${c.id} in the environment).
-- \`target/debug/rt3c --snap /tmp/${c.id}.png --scene ${scene}\` renders it; look at the PNG and fix what
-  differs from upstream. Add scenes to SCENES for each state worth seeing (empty, long text, light theme).
+- \`CARD=${c.id} node scripts/guardrails.mjs --base main\` passes.
+${look}
 - \`target/debug/rt3c --tree /tmp/${c.id}.json --scene ${scene}\` shows your elements with roles and labels.
 
 ## Finish
@@ -78,7 +93,9 @@ switch (cmd) {
 	case "brief": {
 		const c = byId.get(arg);
 		if (!c) throw new Error(`no card ${arg}`);
-		process.stdout.write(brief(c));
+		// A hand-written brief (strong cards) wins over the generated one.
+		const custom = join(root, "parity/cards", `${c.id}.md`);
+		process.stdout.write(existsSync(custom) ? readFileSync(custom, "utf8") : brief(c));
 		break;
 	}
 	case "set": {
