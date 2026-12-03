@@ -170,7 +170,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-tokens",
       "title": "t3-ui: status colours, project icon colours and shared icons",
       "tier": "strong",
@@ -183,7 +183,9 @@
         "features/sidebar/",
         "features/sidebar-chrome/",
         "features/chat-header/",
-        "features/timeline-messages/"
+        "features/timeline-messages/",
+        "features/no-active-thread/",
+        "features/settings-shell/"
       ],
       "reads": [
         "apps/web/src/index.css",
@@ -498,7 +500,8 @@
       "tier": "swarm",
       "deps": [
         "F-timeline-markdown",
-        "K-001"
+        "K-001",
+        "UI-tokens"
       ],
       "region": "Timeline",
       "writes": [
@@ -513,7 +516,8 @@
       ],
       "accept": [
         "extends features/timeline-messages (no new feature folder): work-log rows sit in the same virtual list",
-        "a collapsed tool-call group shows the summary label from work-log/presentation.ts and expands on press"
+        "a collapsed tool-call group shows the summary label from work-log/presentation.ts and expands on press",
+        "iterates Model::timeline() (t3-kernel model/timeline.rs) and uses the K-001 types as they are; the derivation is already in the kernel"
       ]
     },
     {
@@ -651,7 +655,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-diff-panel",
       "title": "Right panel: diff of the turn's changes",
       "tier": "swarm",
@@ -692,7 +696,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-settings-appearance",
       "title": "Settings page: Appearance (theme, light/dark/system)",
       "tier": "swarm",
@@ -702,14 +706,18 @@
       ],
       "region": "SettingsPage",
       "writes": [
-        "features/settings-appearance/"
+        "features/settings-appearance/",
+        "crates/t3-ui/src/primitives/settings.rs",
+        "crates/t3-ui/src/primitives/mod.rs"
       ],
       "reads": [
         "apps/web/src/components/settings/AppearanceSettingsPanel.tsx",
-        "apps/web/src/components/settings/ThemeSettings.tsx"
+        "apps/web/src/components/settings/ThemeSettings.tsx",
+        "apps/web/src/components/settings/settingsLayout.tsx"
       ],
       "accept": [
-        "switching theme flips AppState::dark live"
+        "the theme mode control pushes Intent::SetTheme(ThemeMode) and the app flips light/dark live",
+        "settingsLayout.tsx (SettingsSection, SettingsRow, ...) is ported once as crates/t3-ui/src/primitives/settings.rs so every settings page shares it"
       ]
     },
     {
@@ -719,7 +727,8 @@
       "tier": "swarm",
       "deps": [
         "F-settings-shell",
-        "UI-kbd"
+        "UI-kbd",
+        "F-settings-appearance"
       ],
       "region": "SettingsPage",
       "writes": [

@@ -14,9 +14,9 @@ const S = W + "settings/";
 // writes: the only paths the branch may change. reads: upstream files (at UPSTREAM) to port.
 // `folder`: extend an existing feature instead of adding one (timeline rows all live in
 // features/timeline-messages, since features can't call each other).
-const feature = (id, title, region, reads, deps, accept, { extraDeps = [], folder = id } = {}) => ({
+const feature = (id, title, region, reads, deps, accept, { extraDeps = [], folder = id, extraWrites = [] } = {}) => ({
   id: `F-${id}`, title, tier: "swarm", deps: [...deps, ...extraDeps], region,
-  writes: [`features/${folder}/`], reads, accept,
+  writes: [`features/${folder}/`, ...extraWrites], reads, accept,
 });
 const primitive = (id, title, reads, accept) => ({
   id: `UI-${id}`, title, tier: "swarm", deps: [],
@@ -50,7 +50,7 @@ const cards = [
     accept: ["each thread is upstream's default card (DEFAULT_STORED_LAYOUT in threadRowLayout.ts): top line project icon/monogram + project name + time or status (Working, Done...); middle line the title; bottom line environment (machine icon + label) + PR/terminals + provider logo. Not a one-line row under a project heading (the old F-sidebar look)", "threads fall into upstream's sections (pinned, active, working, snoozed, settled) per Sidebar.logic.ts; ports resolveSidebarRowLayout and the section logic with their .test.ts cases as Rust tests (the default layout only; the layout editor is out of scope)", "model gains only the thread fields these need (environment label and machine kind, provider, pinned/snoozed/settled override, status); fixture covers each section and each status", "this is upstream's default sidebar. Labs options (the 'boring sidebar' and other experiments) are out of scope for rt3c", "first fix the parity seeding so web threads are not all settled (today every replayed thread lands in a collapsed Settled section, which hides the cards), then the parity rig's sidebar case matches web"] },
 
   { id: "UI-tokens", title: "t3-ui: status colours, project icon colours and shared icons", tier: "strong", deps: ["F-timeline-markdown", "F-sidebar-chrome"],
-    writes: ["crates/t3-ui/", "features/sidebar/", "features/sidebar-chrome/", "features/chat-header/", "features/timeline-messages/"],
+    writes: ["crates/t3-ui/", "features/sidebar/", "features/sidebar-chrome/", "features/chat-header/", "features/timeline-messages/", "features/no-active-thread/", "features/settings-shell/"],
     reads: ["apps/web/src/index.css", W + "ProjectFavicon.tsx", W + "ThreadStatusIndicators.tsx"],
     accept: ["Palette gains upstream's info / warning / success / error (+ -foreground) tokens, --secondary-label, the project icon colours and the monogram tile, each checked in palette.rs's matches_chromium test", "the lucide icons features copy (folder, chevrons, git branch, machine kinds, provider logos) move to crates/t3-ui/src/icons.rs and the features use them", "Palette gains a `dark: bool`, a `ring` token, the flattened dark input fills (`input/32`, `input/48`) and shadow colours, so primitives stop detecting dark from `p.bg == BLACK` and stop mixing colours with `over`", "every `TODO(t3-ui)` in crates/t3-ui/ and features/ is resolved or still names a real gap"] },
   // ---- Primitives (swarm) ----
@@ -79,7 +79,7 @@ const cards = [
     ["extends features/timeline-messages (no new feature folder): message bodies render through rune-kit's `Markdown` (enable rune-kit's `markdown` feature in that folder's Cargo.toml) wherever upstream renders ChatMarkdown, styled like .chat-markdown", "headings, lists, inline code, code blocks with highlighting, tables, links", "new scenes in that feature: timeline-markdown-default and one per construct worth seeing"], { folder: "timeline-messages" }),
   feature("timeline-work-log", "Timeline: tool calls and work log groups", "Timeline",
     [C + "WorkLog.tsx", C + "TimelineWorkEntryRow.tsx", C + "TimelineWorkGroupRows.tsx", C + "TimelineToolActivityIcon.tsx", "packages/client-runtime/src/work-log/presentation.ts"],
-    ["F-timeline-markdown"], ["extends features/timeline-messages (no new feature folder): work-log rows sit in the same virtual list", "a collapsed tool-call group shows the summary label from work-log/presentation.ts and expands on press"], { extraDeps: ["K-001"], folder: "timeline-messages" }),
+    ["F-timeline-markdown"], ["extends features/timeline-messages (no new feature folder): work-log rows sit in the same virtual list", "a collapsed tool-call group shows the summary label from work-log/presentation.ts and expands on press", "iterates Model::timeline() (t3-kernel model/timeline.rs) and uses the K-001 types as they are; the derivation is already in the kernel"], { extraDeps: ["K-001", "UI-tokens"], folder: "timeline-messages" }),
   feature("timeline-approval", "Timeline: pending approval row and actions", "Timeline",
     [C + "TimelinePendingApprovalRow.tsx", C + "ComposerPendingApprovalActions.tsx", C + "ApprovalText.tsx"],
     ["F-timeline-work-log", "UI-dialog"], ["extends features/timeline-messages (no new feature folder): the approval row sits in the same virtual list", "Approve / Deny push intents"], { extraDeps: ["K-001"], folder: "timeline-messages" }),
@@ -105,9 +105,11 @@ const cards = [
     [S + "SettingsPanels.tsx", S + "SettingsSidebarNav.tsx", S + "settingsLayout.tsx", S + "SettingsGroup.tsx"],
     [], ["shows on Route::Settings; lists every SettingsPage region in order", "Escape pushes Intent::CloseSettings"]),
   feature("settings-appearance", "Settings page: Appearance (theme, light/dark/system)", "SettingsPage",
-    [S + "AppearanceSettingsPanel.tsx", S + "ThemeSettings.tsx"], ["F-settings-shell", "UI-select"], ["switching theme flips AppState::dark live"]),
+    [S + "AppearanceSettingsPanel.tsx", S + "ThemeSettings.tsx", S + "settingsLayout.tsx"], ["F-settings-shell", "UI-select"],
+    ["the theme mode control pushes Intent::SetTheme(ThemeMode) and the app flips light/dark live", "settingsLayout.tsx (SettingsSection, SettingsRow, ...) is ported once as crates/t3-ui/src/primitives/settings.rs so every settings page shares it"],
+    { extraWrites: ["crates/t3-ui/src/primitives/settings.rs", "crates/t3-ui/src/primitives/mod.rs"] }),
   feature("settings-keybindings", "Settings page: Keybindings list", "SettingsPage",
-    [S + "KeybindingsSettings.tsx", S + "KeybindingsSettings.logic.ts", "apps/web/src/keybindings.ts"], ["F-settings-shell", "UI-kbd"], ["read-only list of default bindings grouped like web"]),
+    [S + "KeybindingsSettings.tsx", S + "KeybindingsSettings.logic.ts", "apps/web/src/keybindings.ts"], ["F-settings-shell", "UI-kbd", "F-settings-appearance"], ["read-only list of default bindings grouped like web"]),
 ];
 
 const path = join(here, "ledger.json");
