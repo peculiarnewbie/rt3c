@@ -1,20 +1,14 @@
 //! One timeline row: the user's bubble on the right, the assistant's reply on the left.
 //! Upstream: `TimelineUserMessageRow.tsx` and `TimelineAssistantRows.tsx` at `UPSTREAM`; the
-//! row's outer padding comes from `TimelineRowContent` in `MessagesTimeline.tsx`.
+//! row's outer padding comes from `TimelineRowContent` in `MessagesTimeline.tsx`. Both bodies
+//! render through `ChatMarkdown` upstream, so both do here (see [`crate::markdown`]).
 
-use rune::{Color, El, TextStyle, col, row, text};
-use t3_kernel::{AppState, MessageRole};
-use t3_ui::{Palette, palette, type_scale};
+use rune::{El, col, row};
+use t3_kernel::{AppState, Message, MessageRole};
+use t3_ui::{Palette, palette};
 
 use crate::LANE_MAX;
-
-/// Upstream `.chat-markdown` is `text-sm leading-relaxed`: 14 pt on a 1.625 line height.
-fn body_style() -> TextStyle {
-    type_scale::SM.lh(type_scale::SM.size * 1.625)
-}
-
-/// Upstream `.chat-markdown p` margin: `0.65rem` between paragraphs.
-const PARAGRAPH_GAP: f32 = 10.4;
+use crate::markdown;
 
 /// `pb-4` under a user message.
 const USER_ROW_PB: f32 = 16.0;
@@ -24,16 +18,20 @@ const ASSISTANT_ROW_PB: f32 = 16.0;
 const ACTIONS_LINE_H: f32 = 24.0;
 /// `mt-1.5` above the assistant meta line.
 const ASSISTANT_META_GAP: f32 = 6.0;
+/// `px-1` around an assistant reply.
+const ASSISTANT_INSET: f32 = 4.0;
+/// `p-3` inside the user bubble.
+const BUBBLE_PAD: f32 = 12.0;
 
-pub(crate) fn message_row(s: &AppState, i: usize, bubble_max: f32) -> El {
+pub(crate) fn message_row(s: &AppState, i: usize, bubble_max: f32, lane_w: f32) -> El {
     let p = palette(s.dark);
     let message = &s.model.messages[i];
     let (content, pb) = match message.role {
-        MessageRole::User => (
-            user_message(&p, &message.text, bubble_max),
-            USER_ROW_PB,
+        MessageRole::User => (user_message(s, &p, message, bubble_max), USER_ROW_PB),
+        MessageRole::Assistant => (
+            assistant_message(s, &p, message, lane_w - ASSISTANT_INSET * 2.0),
+            ASSISTANT_ROW_PB,
         ),
-        MessageRole::Assistant => (assistant_message(&p, &message.text), ASSISTANT_ROW_PB),
     };
     // Upstream's `MessageAuthorHeading` is an `sr-only` h3; a labelled group names the author
     // for assistive tech without drawing anything.
@@ -51,20 +49,27 @@ pub(crate) fn message_row(s: &AppState, i: usize, bubble_max: f32) -> El {
 }
 
 /// `group flex flex-col items-end gap-1`: the bubble above, its actions line below.
-fn user_message(p: &Palette, body: &str, bubble_max: f32) -> El {
+fn user_message(s: &AppState, p: &Palette, message: &Message, bubble_max: f32) -> El {
+    // `min-w-0 max-w-[80%] rounded-2xl bg-message p-3`
     col()
         .w_full()
         .items_end()
         .gap(4.0)
         .child(
-            // `min-w-0 max-w-[80%] rounded-2xl bg-message p-3`
             col()
                 .max_w(bubble_max)
                 .min_w(0.0)
                 .radius(16.0)
                 .fill(p.message)
-                .padding(12.0)
-                .child(body_column(body, p.fg)),
+                .padding(BUBBLE_PAD)
+                .child(markdown::body(
+                    s,
+                    p,
+                    &message.id,
+                    &message.text,
+                    (bubble_max - BUBBLE_PAD * 2.0).max(0.0),
+                    true,
+                )),
         )
         .child(
             // `flex w-full max-w-[80%] justify-end pe-1`: the timestamp and copy buttons are
@@ -80,21 +85,24 @@ fn user_message(p: &Palette, body: &str, bubble_max: f32) -> El {
 }
 
 /// `relative min-w-0 px-1 py-0.5` around the reply body.
-fn assistant_message(p: &Palette, body: &str) -> El {
-    let body = if body.trim().is_empty() {
-        // Upstream shows `(empty response)` for a finished reply with no text.
+fn assistant_message(s: &AppState, p: &Palette, message: &Message, width: f32) -> El {
+    // Upstream shows `(empty response)` for a finished reply with no text, inside ChatMarkdown.
+    let body = if message.text.trim().is_empty() {
         "(empty response)"
     } else {
-        body
+        message.text.as_str()
     };
     col()
         .w_full()
-        .px(4.0)
+        .px(ASSISTANT_INSET)
         .py(2.0)
-        .child(body_column(
+        .child(markdown::body(
+            s,
+            p,
+            &message.id,
             body,
-            // Upstream `text-foreground/[calc(90%+contrast-boost/10)]`, with no boost.
-            p.fg.alpha(0.9),
+            width.max(0.0),
+            false,
         ))
         .child(
             // `AssistantMessageMeta`: `mt-1.5`, then the copy/reply buttons and timestamp, which
@@ -102,60 +110,4 @@ fn assistant_message(p: &Palette, body: &str) -> El {
             // which `Message` does not carry yet.
             row().w_full().mt(ASSISTANT_META_GAP).h(ACTIONS_LINE_H),
         )
-}
-
-/// Plain text, paragraph by paragraph: a blank line starts a new paragraph and single newlines
-/// stay line breaks inside one, as upstream's `lineBreaks` Markdown does.
-fn body_column(body: &str, color: Color) -> El {
-    let mut out = col().w_full().gap(PARAGRAPH_GAP);
-    for paragraph in body_paragraphs(body) {
-        out = out.child(
-            text(paragraph)
-                .font(body_style())
-                .color(color)
-                .wrap_anywhere()
-                .selectable(true),
-        );
-    }
-    out
-}
-
-/// Lines of `body` grouped by blank lines; an empty result means there is nothing to draw.
-fn body_paragraphs(body: &str) -> Vec<String> {
-    let mut paragraphs = Vec::new();
-    let mut current = String::new();
-    for line in body.lines() {
-        if line.trim().is_empty() {
-            if !current.is_empty() {
-                paragraphs.push(std::mem::take(&mut current));
-            }
-        } else {
-            if !current.is_empty() {
-                current.push('\n');
-            }
-            current.push_str(line);
-        }
-    }
-    if !current.is_empty() {
-        paragraphs.push(current);
-    }
-    paragraphs
-}
-
-#[cfg(test)]
-mod tests {
-    use super::body_paragraphs;
-
-    #[test]
-    fn blank_lines_split_paragraphs_and_single_breaks_stay_inside() {
-        assert_eq!(
-            body_paragraphs("one\ntwo\n\nthree"),
-            vec!["one\ntwo".to_owned(), "three".to_owned()]
-        );
-        assert_eq!(
-            body_paragraphs("\n\none\n \n  \n"),
-            vec!["one".to_owned()]
-        );
-        assert!(body_paragraphs(" \n\n\t\n").is_empty());
-    }
 }

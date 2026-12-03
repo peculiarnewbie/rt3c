@@ -1,0 +1,357 @@
+//! Scene data for the timeline: the plain-text cards' states and the Markdown constructs.
+//! Upstream's ChatMarkdown is exercised by `apps/web/src/components/ChatMarkdown.tsx` at
+//! `UPSTREAM`; each scene below is one construct a reader can compare against the web app.
+
+use t3_kernel::{AppState, Message, MessageRole};
+
+fn message(id: &str, role: MessageRole, text: &str) -> Message {
+    Message {
+        id: id.into(),
+        role,
+        text: text.into(),
+    }
+}
+
+fn user(text: &str) -> Message {
+    message("markdown-user", MessageRole::User, text)
+}
+
+fn assistant(text: &str) -> Message {
+    message("markdown-assistant", MessageRole::Assistant, text)
+}
+
+fn pair(question: &str, answer: &str) -> Vec<Message> {
+    vec![user(question), assistant(answer)]
+}
+
+pub fn empty(s: &mut AppState) {
+    s.model.messages.clear();
+}
+
+pub fn markdown_empty(s: &mut AppState) {
+    s.model.messages.clear();
+}
+
+pub fn long_text(s: &mut AppState) {
+    s.model.messages = vec![
+        Message {
+            id: "long-user".into(),
+            role: MessageRole::User,
+            text: "The last release notes were hard to scan: every fix sits in one long paragraph, \
+                   so the upgrade checklist and the breaking changes blur together. Could you \
+                   rewrite them as a short summary first, then a section per change with the \
+                   migration step beside it? Keep the version numbers and the links, and leave \
+                   out the internal ticket ids this time.\n\nA second paragraph so the bubble has \
+                   to wrap and grow rather than stay on one line."
+                .into(),
+        },
+        Message {
+            id: "long-assistant".into(),
+            role: MessageRole::Assistant,
+            text: "Here is a tighter structure for the release notes.\n\nSummary: two sentences on \
+                   what changed for people upgrading from the previous version, naming the one \
+                   change that needs action.\n\nBreaking changes: one heading per change, the new \
+                   call beside the old one, and the migration step in a sentence. Everything that \
+                   only renames or moves stays in a short paragraph underneath.\n\nFixes and \
+                   additions follow in separate lists, ordered by what a reader is most likely to \
+                   hit, with links to the pull requests and no internal ticket ids."
+                .into(),
+        },
+    ];
+}
+
+pub fn many(s: &mut AppState) {
+    let mut messages = Vec::with_capacity(80);
+    for i in 0..70 {
+        // One reply per question, so every assistant message is the terminal reply of its run,
+        // as the meta line below it is drawn for.
+        let is_user = i % 2 == 0;
+        let text = if is_user {
+            format!(
+                "Question {}: can you check the {} path and tell me what changed?",
+                i / 2 + 1,
+                ["login", "upload", "settings", "billing"][i % 4]
+            )
+        } else {
+            format!(
+                "Reply {i}: the {} path is fine now. I moved the guard before the first await, \
+                 added a regression test, and ran the suite twice without a failure.",
+                ["login", "upload", "settings", "billing"][i % 4]
+            )
+        };
+        messages.push(Message {
+            id: format!("many-{i}"),
+            role: if is_user {
+                MessageRole::User
+            } else {
+                MessageRole::Assistant
+            },
+            text,
+        });
+    }
+    s.model.messages = messages;
+}
+
+/// A realistic reply that uses every construct ChatMarkdown supports.
+pub fn markdown_default(s: &mut AppState) {
+    s.model.messages = pair(
+        "Can you make the login test stop flaking? It failed **4 times** in 20 runs.",
+        r#"## What changed
+
+The test clicks *Sign in* before React has attached the handler. `waitForHydration()` resolves one frame too early, so the click lands on an inert button.
+
+**Fix:** wait for `data-ready="true"`, then retry once if the form has not navigated.
+
+- keep the existing `fill` helper
+- assert the button is enabled first
+- run the test 50 times
+
+```ts
+test("signs in", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.locator("form[data-ready]")).toBeVisible();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/dashboard");
+});
+```
+
+| Run | Before | After |
+| --- | ---: | ---: |
+| 1 | 4 failures | 0 |
+| 2 | 3 failures | 0 |
+| 3 | 5 failures | 0 |
+
+> The suite is green for the first time in three weeks.
+
+The change is in [the pull request](https://example.com/acme-web/pull/412); notes are in `docs/testing.md`."#,
+    );
+}
+
+/// The default Markdown conversation in the light theme, for its own snapshot.
+pub fn markdown_light(s: &mut AppState) {
+    markdown_default(s);
+    s.dark = false;
+}
+
+pub fn markdown_headings(s: &mut AppState) {
+    s.model.messages = pair(
+        "Show me every heading level.",
+        r#"# Release notes
+
+A short paragraph under the title, with `inline code` and a [link](https://example.com).
+
+## 2.4.0
+
+### Fixes
+
+#### Composer
+
+##### Attachments
+
+###### Legacy notes
+
+The last level is the quiet one."#,
+    );
+}
+
+pub fn markdown_lists(s: &mut AppState) {
+    s.model.messages = pair(
+        "List the folders and then the steps.",
+        r#"- Inbox
+  - unread
+    - mentions
+  - starred
+- Drafts
+- Sent
+
+1. Reproduce the failure
+2. Bisect the commits
+   1. narrow to the renderer
+   2. narrow to the store
+3. Add the regression test
+
+- [x] write the failing test
+- [x] fix the guard
+- [ ] run the suite on CI
+- [ ] merge"#,
+    );
+}
+
+pub fn markdown_code(s: &mut AppState) {
+    s.model.messages = pair(
+        "Show the code block styles, including a long line.",
+        r#"A Rust block:
+
+```rust
+fn main() {
+    let mut counts = std::collections::BTreeMap::new();
+    for word in "the quick brown fox".split_whitespace() {
+        *counts.entry(word).or_insert(0) += 1;
+    }
+    println!("{counts:?}");
+}
+```
+
+A TypeScript block:
+
+```ts
+type Reply = { id: string; text: string };
+
+export function latest(replies: Reply[]): Reply | undefined {
+  return replies.at(-1);
+}
+```
+
+JSON and shell:
+
+```json
+{
+  "name": "acme-web",
+  "scripts": { "test": "vitest" }
+}
+```
+
+```bash
+for i in $(seq 1 50); do
+  pnpm test login.test.ts --repeat-each=1 || exit 1
+done
+```
+
+A fence with no language:
+
+```text
+Run 1: 0 failures
+Run 2: 0 failures
+```
+
+A long line, so the wrap toggle has something to do:
+
+```text
+A single unwrapped code line that is long enough to run past the chat lane's right edge, so the wrap button has something to do.
+```"#,
+    );
+}
+
+pub fn markdown_table(s: &mut AppState) {
+    s.model.messages = pair(
+        "Show a table with numbers and a wide one.",
+        r#"| Path | Method | Status | Latency |
+| --- | --- | ---: | ---: |
+| `/login` | `POST` | 200 | 41 ms |
+| `/upload` | `POST` | 413 | 1.2 s |
+| `/settings` | `PATCH` | 204 | 18 ms |
+
+A wide table scrolls sideways instead of squeezing its columns into single letters:
+
+| Route | Handler | Auth | Cache | Rate limit | Owner | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/login` | `loginHandler` | public | no | 10 / min | auth | Sets the session cookie |
+| `/upload` | `uploadHandler` | session | no | 20 / hour | files | 25 MB limit |
+| `/settings` | `settingsHandler` | session | private | 60 / min | web | Partial updates |"#,
+    );
+}
+
+pub fn markdown_links(s: &mut AppState) {
+    s.model.messages = pair(
+        "Where are the notes?",
+        r#"A [relative link](../docs/testing.md), an [absolute one](https://example.com/docs), and an autolink <https://example.com/releases>.
+
+A bare URL https://example.com/acme-web/pull/412 is linked too. A [link with **bold** text](https://example.com) keeps its styling."#,
+    );
+}
+
+pub fn markdown_inline(s: &mut AppState) {
+    s.model.messages = pair(
+        "Show the inline styles.",
+        r#"Text with **bold**, *italic*, ***both***, ~~struck~~, and `inline code`.
+
+**`bold code`** keeps the same code size inside the bold run.
+
+A soft line break
+stays a space.
+
+Two trailing spaces force a hard break  
+inside the same paragraph."#,
+    );
+}
+
+pub fn markdown_user(s: &mut AppState) {
+    s.model.messages = vec![message(
+        "markdown-user",
+        MessageRole::User,
+        r#"Please check these before you touch the test:
+
+- `login.ts` waits **after** the first await
+- the assertion at [line 42](https://example.com/login.test.ts#L42) runs too early
+
+```ts
+const ready = await page.locator("form[data-ready]").count();
+```"#,
+    )];
+}
+
+pub fn markdown_long_text(s: &mut AppState) {
+    s.model.messages = pair(
+        "Give me the full migration guide, not the summary.",
+        r#"# Migrating to the new client
+
+The old client kept its connection state in three places: the socket, a module-level boolean, and a `useEffect` cleanup that raced the reconnect timer. The new client has one owner, `Connection`, and everything else reads from it. That is the whole migration; the rest of this page is what changes at each call site.
+
+## Opening a connection
+
+Call `connect()` once, from the app root. It returns a handle whose `state` is a `Live` value, so a component can read it without subscribing or re-rendering the whole tree. If you used `useConnection()` before, replace the hook with the handle and pass it down; the hook is gone, and deliberately so, because a second call would open a second socket.
+
+## Sending a request
+
+`send()` takes the request and returns a promise for the reply. There is no queue in the client any more: the server orders the requests it receives, and the client's job is only to deliver them in call order. If a request is still unsent when the handle closes, the promise rejects with `ConnectionClosed` rather than hanging forever.
+
+- `send()` never retries on its own; retries are a caller's policy.
+- A rejected promise carries the server's error, not a string.
+- Closing the handle rejects everything still in flight, in call order.
+
+## Handling reconnects
+
+The server replays events from the last acknowledged sequence number, so a reconnect does not need any client-side reconciliation. Keep the sequence number in the handle, not in your store. If you were persisting it, delete that field; the next `connect()` establishes a fresh baseline and an old number would make the server replay history the store already has.
+
+> The one exception is a cold start from a persisted cache. There the cached sequence number is a lower bound, and the first replay may repeat events the cache already applied. Apply them again: every event carries an id, so a duplicate is cheap and a gap is not.
+
+## What still differs
+
+Attachments and previews keep their own stores; they are not part of the connection and do not need to migrate. The editor's draft cache also stays where it is. Everything that used to listen for a reconnect to flush local state can drop that listener: `Connection` flushes the outgoing queue before it reports `open` the second time."#,
+    );
+}
+
+pub fn markdown_many(s: &mut AppState) {
+    let mut messages = Vec::with_capacity(80);
+    for i in 0..70 {
+        let is_user = i % 2 == 0;
+        let area = ["login", "upload", "settings", "billing"][i % 4];
+        let text = if is_user {
+            format!(
+                "Question {}: can you check the **{area}** path and tell me what changed?",
+                i / 2 + 1
+            )
+        } else if i % 6 == 1 {
+            format!(
+                "### {area}\n\nReply {i}: the `{area}` guard now runs before the first await.\n\n- \
+                 regression test added\n- suite run twice\n\n```ts\nawait expect(page).toHaveURL(\"/{area}\");\n```"
+            )
+        } else {
+            format!(
+                "Reply {i}: the `{area}` path is fine now. I moved the guard before the first \
+                 await, added a regression test, and ran the suite twice without a failure.\n\n\
+                 | Check | Result |\n| --- | --- |\n| lint | pass |\n| tests | pass |"
+            )
+        };
+        messages.push(Message {
+            id: format!("markdown-many-{i}"),
+            role: if is_user {
+                MessageRole::User
+            } else {
+                MessageRole::Assistant
+            },
+            text,
+        });
+    }
+    s.model.messages = messages;
+}
