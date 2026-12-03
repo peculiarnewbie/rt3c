@@ -1,12 +1,17 @@
 //! The conversation timeline. Upstream: `apps/web/src/components/chat/MessagesTimeline.tsx`,
 //! `TimelineUserMessageRow.tsx`, `TimelineAssistantRows.tsx` and `TimelineRowParts.tsx` at
 //! `UPSTREAM`. Message bodies render as Markdown through [`markdown`] (upstream `ChatMarkdown`),
-//! styled after the `.chat-markdown` rules; attachments, timestamps, message actions, run states
-//! and folds land with their own cards.
+//! styled after the `.chat-markdown` rules; the work between messages draws through [`work`]
+//! (upstream `WorkLog.tsx`, `TimelineWorkGroupRows.tsx`, `TimelineWorkEntryRow.tsx`). Attachments,
+//! timestamps, message actions, run states and folds land with their own cards.
 
+mod icons;
 mod markdown;
 mod rows;
 mod scenes;
+mod work;
+
+use std::rc::Rc;
 
 use rune::{Cx, El, GrowthSpec, ScrollSpec, col, el, text};
 use t3_kernel::{AppState, Feature, Region, View};
@@ -24,6 +29,13 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     ("timeline-messages-empty", scenes::empty),
     ("timeline-messages-long-text", scenes::long_text),
     ("timeline-messages-many", scenes::many),
+    ("timeline-work-log-default", scenes::work_default),
+    ("timeline-work-log-expanded", scenes::work_expanded),
+    ("timeline-work-log-live", scenes::work_live),
+    ("timeline-work-log-live-thought", scenes::work_live_thought),
+    ("timeline-work-log-entry-detail", scenes::work_entry_detail),
+    ("timeline-work-log-error", scenes::work_error),
+    ("timeline-work-log-light", scenes::work_light),
     ("timeline-markdown-default", scenes::markdown_default),
     ("timeline-markdown-light", scenes::markdown_light),
     ("timeline-markdown-headings", scenes::markdown_headings),
@@ -62,7 +74,9 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
     // Upstream draws the "start a conversation" screen instead when no thread is open.
     s.selected_thread()?;
     let p = palette(s.dark);
-    if s.model.messages.is_empty() {
+    // One list for messages and the work between them, as upstream's timeline items are.
+    let items = Rc::new(s.model.timeline());
+    if items.is_empty() {
         return Some(empty_state(&p));
     }
     let viewport_w = cx
@@ -77,16 +91,18 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
     let lane_w = (viewport_w - inset * 2.0).clamp(0.0, LANE_MAX);
     let bubble_max = lane_w * BUBBLE_MAX_FRACTION;
 
+    let keys = items.clone();
+    let build = items.clone();
     let list = col()
         .key("timeline-messages/list")
         .w_full()
         .growth(GrowthSpec::default())
         .selection_group(true)
         .virtual_rows(
-            s.model.messages.len(),
+            items.len(),
             ROW_ESTIMATE,
-            |s: &AppState, i| std::borrow::Cow::Borrowed(s.model.messages[i].id.as_str()),
-            move |s: &AppState, i| rows::message_row(s, i, bubble_max, lane_w),
+            move |s: &AppState, i| std::borrow::Cow::Owned(keys[i].key(&s.model)),
+            move |s: &AppState, i| rows::timeline_row(s, &build[i], bubble_max, lane_w),
         );
 
     Some(
