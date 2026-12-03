@@ -284,7 +284,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-input",
       "title": "Text input",
       "tier": "swarm",
