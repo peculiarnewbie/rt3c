@@ -249,7 +249,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-switch",
       "title": "Switch",
       "tier": "swarm",
