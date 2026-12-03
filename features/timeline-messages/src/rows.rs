@@ -30,7 +30,7 @@ pub(crate) fn message_row(s: &AppState, i: usize, bubble_max: f32) -> El {
     let message = &s.model.messages[i];
     let (content, pb) = match message.role {
         MessageRole::User => (
-            user_message(&p, &message.text, bubble_max, s.dark),
+            user_message(&p, &message.text, bubble_max),
             USER_ROW_PB,
         ),
         MessageRole::Assistant => (assistant_message(&p, &message.text), ASSISTANT_ROW_PB),
@@ -51,7 +51,7 @@ pub(crate) fn message_row(s: &AppState, i: usize, bubble_max: f32) -> El {
 }
 
 /// `group flex flex-col items-end gap-1`: the bubble above, its actions line below.
-fn user_message(p: &Palette, body: &str, bubble_max: f32, dark: bool) -> El {
+fn user_message(p: &Palette, body: &str, bubble_max: f32) -> El {
     col()
         .w_full()
         .items_end()
@@ -62,7 +62,7 @@ fn user_message(p: &Palette, body: &str, bubble_max: f32, dark: bool) -> El {
                 .max_w(bubble_max)
                 .min_w(0.0)
                 .radius(16.0)
-                .fill(message_surface(p, dark))
+                .fill(p.message)
                 .padding(12.0)
                 .child(body_column(body, p.fg)),
         )
@@ -140,14 +140,6 @@ fn body_paragraphs(body: &str) -> Vec<String> {
         paragraphs.push(current);
     }
     paragraphs
-}
-
-/// Upstream `--message-surface`: light `color-mix(in srgb, zinc-200 55%, zinc-100)`, dark
-/// `color-mix(in srgb, neutral-950 92%, white)`. `t3_ui::Palette` has no message surface, so
-/// the step is derived from two palette colours; `Color::mix` blends in linear light, hence
-/// the small weights.
-fn message_surface(p: &Palette, dark: bool) -> Color {
-    p.bg.mix(p.fg, if dark { 0.014 } else { 0.148 })
 }
 
 #[cfg(test)]

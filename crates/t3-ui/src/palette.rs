@@ -27,6 +27,8 @@ pub struct Palette {
     pub border: Color,
     pub input: Color,
     pub destructive: Color,
+    /// `--message-surface`: the user message bubble.
+    pub message: Color,
     pub sidebar: Color,
     pub sidebar_fg: Color,
     pub sidebar_muted_fg: Color,
@@ -145,6 +147,8 @@ pub fn palette(dark: bool) -> Palette {
             input: white(0.11),
             // `color-mix(in srgb, red-500 90%, white)`
             destructive: mix_srgb(tw::red_500(), Color::WHITE, 0.10),
+            // `color-mix(in srgb, neutral-950 92%, white)`
+            message: mix_srgb(tw::neutral_950(), Color::WHITE, 0.08),
             sidebar,
             sidebar_fg,
             sidebar_muted_fg: c("#a3a3a3"),
@@ -170,6 +174,8 @@ pub fn palette(dark: bool) -> Palette {
             border: tw::zinc_200(),
             input: tw::zinc_300(),
             destructive: tw::red_500(),
+            // `color-mix(in srgb, zinc-200 55%, zinc-100)`
+            message: mix_srgb(tw::zinc_200(), tw::zinc_100(), 0.45),
             sidebar: tw::zinc_50(),
             sidebar_fg: tw::zinc_900(),
             sidebar_muted_fg: tw::zinc_500(),

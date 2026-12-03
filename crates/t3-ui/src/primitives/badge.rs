@@ -19,17 +19,13 @@ pub enum BadgeVariant {
 
 /// A badge rendering `label` in `variant`, matching web `Badge size="default"`.
 pub fn badge(p: &Palette, label: impl Into<String>, variant: BadgeVariant) -> El {
-    // `outline` is `bg-background dark:bg-input/32`. The dark palette stores `--input` as a
-    // translucent white overlay (`--alpha(white / 11%)`); light's is opaque zinc-300. CSS's `/32`
-    // multiplies that alpha, so keep 11% × 32% rather than replacing it.
-    let outline_fill = if p.input.a < 1.0 {
-        p.input.alpha(p.input.a * 0.32)
-    } else {
-        p.bg
-    };
+    // `outline` is `bg-background dark:bg-input/32`. The palette flattens `--input` to an opaque
+    // colour, so dark's faint `input/32` tint (white at ~3.5%) can't be derived from it here.
+    // TODO(t3-ui): a flattened `input/32` token for dark outline fills.
+    let outline_fill = p.bg;
     let (fill, fg, border) = match variant {
         BadgeVariant::Default => (p.primary, p.primary_fg, Color::TRANSPARENT),
-        BadgeVariant::Secondary => (p.muted, p.fg, Color::TRANSPARENT),
+        BadgeVariant::Secondary => (p.secondary, p.secondary_fg, Color::TRANSPARENT),
         BadgeVariant::Outline => (outline_fill, p.fg, p.input),
         BadgeVariant::Destructive => (p.destructive, p.primary_fg, Color::TRANSPARENT),
     };
