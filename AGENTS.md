@@ -4,6 +4,8 @@ rt3c is T3 Code's client rewritten in Rust on [Rune](https://github.com/anomalyc
 
 The behaviour reference is upstream T3 Code at the SHA in `UPSTREAM`, checked out at `/home/bolt/git/refs/t3code-upstream`. When rt3c differs from it, upstream is right, unless the upstream behaviour is plainly a bug (say so in a comment).
 
+Replicate the default T3 Code experience: what a new user sees with default settings. Settings → Labs experiments (the "boring sidebar" and the like) are out of scope; where upstream branches on a Labs setting, port the default branch only.
+
 ## Layout
 
 | Path | What | Who changes it |

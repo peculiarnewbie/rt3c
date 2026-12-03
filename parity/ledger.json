@@ -143,7 +143,6 @@
       "writes": [
         "features/sidebar/",
         "crates/t3-kernel/src/model.rs",
-        "crates/t3-kernel/src/state.rs",
         "crates/t3-kernel/src/fixture.rs",
         "parity/fixture.json",
         "parity/lib/",
@@ -165,34 +164,8 @@
         "each thread is upstream's default card (DEFAULT_STORED_LAYOUT in threadRowLayout.ts): top line project icon/monogram + project name + time or status (Working, Done...); middle line the title; bottom line environment (machine icon + label) + PR/terminals + provider logo. Not a one-line row under a project heading (the old F-sidebar look)",
         "threads fall into upstream's sections (pinned, active, working, snoozed, settled) per Sidebar.logic.ts; ports resolveSidebarRowLayout and the section logic with their .test.ts cases as Rust tests (the default layout only; the layout editor is out of scope)",
         "model gains only the thread fields these need (environment label and machine kind, provider, pinned/snoozed/settled override, status); fixture covers each section and each status",
-        "this is upstream's DEFAULT sidebar (client setting boringSidebarEnabled = false). Add the client settings boring_sidebar_enabled and boring_sidebar_multiline_rows (both default false, as packages/contracts/src/settings.ts) to AppState for card F-sidebar-boring; don't build boring mode here",
+        "this is upstream's default sidebar. Labs options (the 'boring sidebar' and other experiments) are out of scope for rt3c",
         "first fix the parity seeding so web threads are not all settled (today every replayed thread lands in a collapsed Settled section, which hides the cards), then the parity rig's sidebar case matches web"
-      ]
-    },
-    {
-      "status": "todo",
-      "id": "F-sidebar-boring",
-      "title": "Sidebar: the Labs 'boring sidebar' (project folders)",
-      "tier": "swarm",
-      "deps": [
-        "F-sidebar-sections"
-      ],
-      "region": "Sidebar",
-      "writes": [
-        "features/sidebar/"
-      ],
-      "reads": [
-        "apps/web/src/components/Sidebar.tsx",
-        "apps/web/src/components/Sidebar.logic.ts",
-        "apps/web/src/components/Sidebar.logic.test.ts",
-        "apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx",
-        "apps/web/src/components/settings/LabsSettingsPanel.tsx"
-      ],
-      "accept": [
-        "when s.settings boring_sidebar_enabled is on: pinned threads on top, then one folder per project (project icon, name, chevron, closed-folder status dot) with one-line thread rows (title, time or status), then Snoozed and Settled below, as upstream",
-        "boring_sidebar_multiline_rows switches folder rows to the multi-line card",
-        "folder logic from Sidebar.logic.ts with its test cases as Rust tests",
-        "scenes: sidebar-boring, sidebar-boring-multiline, a closed folder"
       ]
     },
     {
