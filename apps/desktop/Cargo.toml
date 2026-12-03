@@ -25,6 +25,7 @@ t3-feature-composer = { path = "../../features/composer" }
 t3-feature-diff-panel = { path = "../../features/diff-panel" }
 t3-feature-no-active-thread = { path = "../../features/no-active-thread" }
 t3-feature-settings-appearance = { path = "../../features/settings-appearance" }
+t3-feature-settings-keybindings = { path = "../../features/settings-keybindings" }
 t3-feature-settings-shell = { path = "../../features/settings-shell" }
 t3-feature-sidebar = { path = "../../features/sidebar" }
 t3-feature-sidebar-chrome = { path = "../../features/sidebar-chrome" }
