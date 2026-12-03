@@ -145,7 +145,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-kbd",
       "title": "Kbd (keyboard shortcut chip)",
       "tier": "swarm",
