@@ -23,7 +23,7 @@ const REAL_PROVIDERS = ["codex", "claudeAgent", "cursor", "muse", "pi", "opencod
 
 export const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, "parity/fixture.json"), "utf8"));
 // Bump when seeding or `rewrite` changes what a seeded home holds.
-const SEED_VERSION = 1;
+const SEED_VERSION = 2;
 const seedHash = createHash("sha256")
   .update(JSON.stringify({ SEED_VERSION, fixture }))
   .digest("hex")
@@ -47,8 +47,8 @@ function childEnv(extra = {}) {
   env.T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD = "0";
   env.T3CODE_DEV_SEED = "0";
   env.T3CODE_TELEMETRY_ENABLED = "false";
-  env.T3CODE_ENVIRONMENT_LABEL = "Parity";
-  env.T3CODE_ENVIRONMENT_MACHINE_KIND = "laptop";
+  env.T3CODE_ENVIRONMENT_LABEL = fixture.environment.label;
+  env.T3CODE_ENVIRONMENT_MACHINE_KIND = fixture.environment.machine;
   return { ...env, ...extra };
 }
 
@@ -134,6 +134,11 @@ function prepareHome() {
     path.join(HOME, "userdata/settings.json"),
     JSON.stringify({
       defaultModelSelection: { instanceId: "devReplay", model: "showcase" },
+      // The server settles threads idle for 7 days by its own clock, which runs a year or more
+      // past the fixture's `now`: left on, every seeded thread lands in the collapsed Settled
+      // shelf. Under the fixture's clock none is that old, so no thread would settle anyway;
+      // `section` in fixture.json settles the ones that should be.
+      sidebarAutoSettleAfterDays: null,
       providerInstances: Object.fromEntries(
         REAL_PROVIDERS.map((driver) => [
           driver,
@@ -282,6 +287,20 @@ async function rewrite(stack) {
           .run(...changed.map((c) => shift(r[c])), ...(key.length ? key.map((k) => r[k]) : [r._r]));
       }
     }
+  }
+  // Sidebar sections (fixture `section`), written after the shift so it leaves them alone.
+  const INDEFINITE = "9999-12-31T23:59:59.000Z"; // upstream INDEFINITE_SNOOZE_UNTIL
+  for (const t of fixture.threads.filter((t) => t.section)) {
+    const id = stack.threads[t.id];
+    const row = db.prepare("SELECT payload_json FROM orchestration_v2_projection_threads WHERE thread_id = ?").get(id);
+    const payload = JSON.parse(row.payload_json);
+    const at = new Date(now - t.minsAgo * 60_000).toISOString();
+    if (t.section === "pinned") Object.assign(payload, { pinnedAt: at, pinOrderKey: null });
+    else if (t.section === "snoozed") Object.assign(payload, { snoozedUntil: INDEFINITE, snoozedAt: at });
+    else if (t.section === "settled") Object.assign(payload, { settledOverride: "settled", settledAt: at });
+    else throw new Error(`${t.id}: unknown section "${t.section}"`);
+    db.prepare("UPDATE orchestration_v2_projection_threads SET payload_json = ? WHERE thread_id = ?")
+      .run(JSON.stringify(payload), id);
   }
   const projectTime = new Date(now - 30 * 24 * 3600_000).toISOString();
   db.prepare("UPDATE projection_projects SET created_at = ?, updated_at = ?").run(projectTime, projectTime);

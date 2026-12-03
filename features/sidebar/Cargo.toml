@@ -4,7 +4,7 @@ version = "0.0.1"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Card C-000 (worked example): projects and their threads in the left column"
+description = "The sidebar thread list: upstream's three-line thread cards, Pinned and Active, and the Working, Snoozed and Settled shelves"
 
 [dependencies]
 rune = { workspace = true }
