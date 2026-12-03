@@ -608,7 +608,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-sidebar-chrome",
       "title": "Sidebar chrome: header, new thread, search, settings button",
       "tier": "swarm",
