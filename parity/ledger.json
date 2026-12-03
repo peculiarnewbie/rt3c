@@ -23,7 +23,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "W-002",
       "title": "WebSocket transport, auth ticket and Effect RPC session (native + wasm)",
       "tier": "strong",
