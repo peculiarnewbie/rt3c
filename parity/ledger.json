@@ -723,7 +723,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-settings-keybindings",
       "title": "Settings page: Keybindings list",
       "tier": "swarm",
