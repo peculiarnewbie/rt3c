@@ -89,8 +89,9 @@ const cards = [
   feature("composer-model-picker", "Composer: provider and model picker", "Composer",
     [C + "ProviderModelPicker.tsx", C + "ModelPickerContent.tsx", C + "ModelListRow.tsx", C + "ModelPickerSidebar.tsx"],
     ["F-composer", "UI-menu"], ["lists fixture providers and models; filter by typing"], { extraDeps: ["K-001"] }),
-  feature("thread-status", "Thread status indicators (running, needs input, failed)", "Sidebar",
-    [W + "ThreadStatusIndicators.tsx", C + "ThreadStatusLine.tsx"], ["UI-spinner"], ["replaces the sidebar's plain status dot with the web indicators"]),
+  // F-thread-status was dropped: F-sidebar-sections draws the status pills (resolveThreadStatusPill).
+  // The rest of ThreadStatusIndicators.tsx (PR badges, terminal status, remote machine) needs PR,
+  // terminal and environment data in the model first; add a card for it after W-003.
   feature("sidebar-chrome", "Sidebar chrome: header, new thread, search, settings button", "Sidebar",
     [W + "sidebar/SidebarChrome.tsx"], [], ["the header (title, search, new folder, new thread) above the thread list (a Feature with order -10) and the footer icon row below it (a second Feature with a high order), as SidebarChrome.tsx", "settings button pushes Intent::OpenSettings"]),
   feature("no-active-thread", "Home: no thread selected / no projects", "Timeline",

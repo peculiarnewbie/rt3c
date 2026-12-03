@@ -588,26 +588,6 @@
       ]
     },
     {
-      "status": "todo",
-      "id": "F-thread-status",
-      "title": "Thread status indicators (running, needs input, failed)",
-      "tier": "swarm",
-      "deps": [
-        "UI-spinner"
-      ],
-      "region": "Sidebar",
-      "writes": [
-        "features/thread-status/"
-      ],
-      "reads": [
-        "apps/web/src/components/ThreadStatusIndicators.tsx",
-        "apps/web/src/components/chat/ThreadStatusLine.tsx"
-      ],
-      "accept": [
-        "replaces the sidebar's plain status dot with the web indicators"
-      ]
-    },
-    {
       "status": "done",
       "id": "F-sidebar-chrome",
       "title": "Sidebar chrome: header, new thread, search, settings button",
