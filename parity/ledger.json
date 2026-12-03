@@ -607,7 +607,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-no-active-thread",
       "title": "Home: no thread selected / no projects",
       "tier": "swarm",
