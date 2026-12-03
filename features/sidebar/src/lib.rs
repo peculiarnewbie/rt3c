@@ -1,10 +1,25 @@
-//! Projects and their threads, newest first. Upstream:
-//! `apps/web/src/components/Sidebar.tsx` and `apps/web/src/components/sidebar/*` at `UPSTREAM`.
-//! This is the worked example for cards: one region, state in a slot, changes as intents.
+//! The thread list in the left column: three-line thread cards for Pinned and Active threads,
+//! then the Working, Snoozed and Settled shelves at the foot. Upstream (at `UPSTREAM`):
+//! `apps/web/src/components/Sidebar.tsx` (the list under `SidebarGroup`, default mode),
+//! `Sidebar.logic.ts`, `sidebar/SidebarThreadRow.tsx`, `sidebar/SidebarListMarkers.tsx`,
+//! `ui/collapsible-section-header.tsx`. The header above the list (search, new thread) and the
+//! footer belong to other cards.
 
-use rune::{Cx, El, col, row, text};
-use t3_kernel::{AppState, Feature, Intent, Region, Thread, ThreadStatus, View};
-use t3_ui::{palette, primitives, type_scale};
+mod icons;
+pub mod layout;
+mod rows;
+pub mod sections;
+mod shelf;
+pub mod status;
+
+use std::rc::Rc;
+
+use rune::{Cx, El, GrowthSpec, ScrollSpec, col, el, text};
+use t3_kernel::{AppState, Feature, Region, View, fixture};
+use t3_ui::{palette, type_scale};
+
+use crate::layout::default_layout;
+use crate::sections::{Section, partition};
 
 pub const FEATURES: &[Feature] = &[Feature {
     id: "sidebar",
@@ -18,114 +33,254 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     ("sidebar-selected", |s| {
         s.route = t3_kernel::Route::Thread(t3_kernel::ThreadId("t-2".into()))
     }),
-    ("sidebar-collapsed-project", |s| {
-        s.slots
-            .get_mut::<SidebarState>()
-            .collapsed
-            .push("p-api".into())
+    // The card's own scenes.
+    ("sidebar-sections-default", |_| {}),
+    ("sidebar-sections-expanded", expand_all),
+    ("sidebar-sections-statuses", statuses),
+    ("sidebar-sections-statuses-light", |s| {
+        statuses(s);
+        s.dark = false;
     }),
+    ("sidebar-sections-empty", |s| s.model.threads.clear()),
+    ("sidebar-sections-no-projects", |s| {
+        s.model.threads.clear();
+        s.model.projects.clear();
+    }),
+    ("sidebar-sections-long-text", long_text),
+    ("sidebar-sections-many", many),
 ];
 
-/// UI state only this feature uses.
+/// UI state only this feature uses: which shelves are open (upstream keeps these in
+/// localStorage, all closed at first) and how far the Settled shelf is paged.
 #[derive(Default)]
 pub struct SidebarState {
-    /// Ids of projects whose thread list is folded.
-    pub collapsed: Vec<String>,
+    pub working_expanded: bool,
+    pub snoozed_expanded: bool,
+    pub settled_expanded: bool,
+    /// Settled rows listed past the first page (upstream `settledTail.count` beyond its start).
+    pub settled_more: usize,
 }
 
-fn view(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
+/// `SETTLED_TAIL_INITIAL_COUNT` and `SETTLED_TAIL_PAGE_COUNT`.
+const SETTLED_INITIAL: usize = 10;
+const SETTLED_PAGE: usize = 25;
+/// A card at the default layout with all three lines, plus its `py-0.5`.
+const CARD_ESTIMATE: f32 = 82.0;
+
+fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
     let p = palette(s.dark);
-    let collapsed = s
-        .slots
-        .get::<SidebarState>()
-        .map(|st| st.collapsed.as_slice())
-        .unwrap_or(&[]);
-    let mut list = col().key("sidebar/list").w_full().gap(2.0).px(8.0);
-    for project in &s.model.projects {
-        let folded = collapsed.contains(&project.id.0);
-        let pid = project.id.0.clone();
-        let header = row()
-            .key(format!("sidebar/project/{}", project.id.0))
-            .role("button")
-            .label(project.name.clone())
-            .w_full()
-            .h(28.0)
-            .px(8.0)
-            .center_y()
-            .child(
-                text(project.name.clone())
-                    .font(type_scale::XS_MEDIUM)
-                    .color(p.muted_fg),
-            )
-            .on_press(move |s: &mut AppState| {
-                let st = s.slots.get_mut::<SidebarState>();
-                match st.collapsed.iter().position(|c| *c == pid) {
-                    Some(i) => {
-                        st.collapsed.remove(i);
-                    }
-                    None => st.collapsed.push(pid.clone()),
-                }
-            });
-        list = list.child(header);
-        if folded {
-            continue;
+    let now = s.model.now_ms;
+    let st = s.slots.get::<SidebarState>();
+    let open = |f: fn(&SidebarState) -> bool| st.is_some_and(f);
+    let part = partition(&s.model.threads, now);
+    let route = s.selected_thread();
+    // A closed shelf still lists the open thread (`routeThreadOnly`).
+    let shown = |list: &[&t3_kernel::Thread], expanded: bool| -> Vec<usize> {
+        list.iter()
+            .filter(|t| expanded || Some(&t.id) == route)
+            .map(|t| index_of(s, t))
+            .collect()
+    };
+
+    // Pinned then Active cards, in one virtual list.
+    let cards: Rc<Vec<usize>> = Rc::new(
+        part.pinned
+            .iter()
+            .chain(&part.active)
+            .map(|t| index_of(s, t))
+            .collect(),
+    );
+    let layout = Rc::new(default_layout());
+    let (keys, build) = (cards.clone(), cards.clone());
+    let main = col()
+        .key("sidebar/cards")
+        .w_full()
+        .gap(1.0)
+        .growth(GrowthSpec::default())
+        .virtual_rows(
+            cards.len(),
+            CARD_ESTIMATE,
+            move |s: &AppState, i| s.model.threads[keys[i]].id.0.as_str().into(),
+            move |s: &AppState, i| rows::card(s, &s.model.threads[build[i]], &layout),
+        );
+
+    let viewport_h = cx
+        .layout_size("sidebar/scroll")
+        .map(|[_, h]| h)
+        .unwrap_or(0.0);
+    let mut list = col()
+        .key("sidebar/list")
+        .w_full()
+        .min_h(viewport_h)
+        .padding(8.0)
+        .child(main);
+    if part.is_empty() {
+        list = list.child(empty_state(s));
+    } else {
+        // `mt-auto` on the first shelf: the shelves sit at the foot of the list.
+        list = list.child(el().key("sidebar/gap").w_full().grow(1.0));
+        let mut shelves = col().key("sidebar/shelves").w_full().gap(1.0);
+        if !part.working.is_empty() {
+            let expanded = open(|st| st.working_expanded);
+            shelves = shelves.child(shelf::header(
+                &p,
+                "working",
+                "Working",
+                part.working.len(),
+                expanded,
+                |st| st.working_expanded = !st.working_expanded,
+            ));
+            for i in shown(&part.working, expanded) {
+                shelves = shelves.child(rows::card(s, &s.model.threads[i], &default_layout()));
+            }
         }
-        let mut threads: Vec<&Thread> = s.model.threads_in(&project.id).collect();
-        threads.sort_by_key(|t| -t.updated_at_ms);
-        for thread in threads {
-            list = list.child(thread_row(s, thread));
+        if !part.snoozed.is_empty() {
+            let expanded = open(|st| st.snoozed_expanded);
+            shelves = shelves.child(shelf::header(
+                &p,
+                "snoozed",
+                "Snoozed",
+                part.snoozed.len(),
+                expanded,
+                |st| st.snoozed_expanded = !st.snoozed_expanded,
+            ));
+            for i in shown(&part.snoozed, expanded) {
+                shelves = shelves.child(rows::slim(s, &s.model.threads[i], Section::Snoozed));
+            }
         }
+        let expanded = open(|st| st.settled_expanded);
+        shelves = shelves.child(shelf::header(
+            &p,
+            "settled",
+            "Settled",
+            part.settled.len(),
+            expanded,
+            |st| st.settled_expanded = !st.settled_expanded,
+        ));
+        let limit = SETTLED_INITIAL + st.map_or(0, |st| st.settled_more);
+        let mut visible: Vec<&t3_kernel::Thread> =
+            part.settled.iter().take(limit).copied().collect();
+        if let Some(open) = part
+            .settled
+            .iter()
+            .skip(limit)
+            .find(|t| Some(&t.id) == route)
+        {
+            visible.push(open);
+        }
+        let hidden = part.settled.len().saturating_sub(visible.len());
+        for i in shown(&visible, expanded) {
+            shelves = shelves.child(rows::slim(s, &s.model.threads[i], Section::Settled));
+        }
+        if expanded && hidden > 0 {
+            shelves = shelves.child(shelf::show_more(&p, hidden.min(SETTLED_PAGE), |st| {
+                st.settled_more += SETTLED_PAGE
+            }));
+        }
+        list = list.child(shelves);
     }
+
     Some(
         col()
             .key("sidebar")
             .w_full()
-            .h_full()
+            .grow(1.0)
+            .min_h(0.0)
             .fill(p.sidebar)
-            .py(8.0)
-            .child(list),
+            .child(
+                col()
+                    .key("sidebar/scroll")
+                    .w_full()
+                    .grow(1.0)
+                    .min_h(0.0)
+                    .scroll(ScrollSpec::default())
+                    .child(list),
+            ),
     )
 }
 
-fn thread_row(s: &AppState, thread: &Thread) -> El {
-    let p = palette(s.dark);
-    let selected = s.selected_thread() == Some(&thread.id);
-    let id = thread.id.clone();
-    let dot = match thread.status {
-        ThreadStatus::Running => Some(p.primary),
-        ThreadStatus::NeedsInput => Some(rune::oklch(0.769, 0.188, 70.08)),
-        ThreadStatus::Failed => Some(p.destructive),
-        ThreadStatus::Idle => None,
-    };
-    let mut r = primitives::list_row(&p, selected)
-        .key(format!("sidebar/thread/{}", thread.id.0))
-        .label(thread.title.clone())
-        .child(
-            text(thread.title.clone())
-                .font(type_scale::SM)
-                .color(p.fg)
-                .grow(1.0)
-                .truncate(),
-        )
-        .child(
-            text(relative_time(s.model.now_ms, thread.updated_at_ms))
-                .font(type_scale::XS)
-                .color(p.muted_fg),
-        )
-        .on_press(move |s: &mut AppState| s.send(Intent::SelectThread(id.clone())));
-    if let Some(color) = dot {
-        r = r.child(rune::el().size(6.0, 6.0).radius(3.0).fill(color));
-    }
-    r
+fn index_of(s: &AppState, t: &t3_kernel::Thread) -> usize {
+    s.model
+        .threads
+        .iter()
+        .position(|x| x.id == t.id)
+        .expect("partitioned threads come from the model")
 }
 
-/// "now", "5m", "3h", "2d" like upstream `apps/web/src/timestampFormat.ts`'s compact form.
-fn relative_time(now_ms: i64, then_ms: i64) -> String {
-    let mins = (now_ms - then_ms).max(0) / 60_000;
-    match mins {
-        0 => "now".into(),
-        m if m < 60 => format!("{m}m"),
-        m if m < 60 * 24 => format!("{}h", m / 60),
-        m => format!("{}d", m / (60 * 24)),
+/// What the list says with no threads: "No threads yet", or "No projects yet" with nothing to
+/// start one in.
+fn empty_state(s: &AppState) -> El {
+    let p = palette(s.dark);
+    let label = if s.model.projects.is_empty() {
+        // Upstream adds an "Add project" button that opens the command palette; there is no
+        // intent for that yet.
+        "No projects yet"
+    } else {
+        "No threads yet"
+    };
+    col()
+        .key("sidebar/empty")
+        .w_full()
+        .px(8.0)
+        .py(24.0)
+        .gap(8.0)
+        .center()
+        .child(
+            text(label)
+                .font(type_scale::XS)
+                .color(p.muted_fg)
+                .opacity(0.6),
+        )
+}
+
+fn expand_all(s: &mut AppState) {
+    let st = s.slots.get_mut::<SidebarState>();
+    st.working_expanded = true;
+    st.snoozed_expanded = true;
+    st.settled_expanded = true;
+}
+
+/// Every status a card can show, with the Working shelf open.
+fn statuses(s: &mut AppState) {
+    s.model.threads.extend(fixture::status_showcase());
+    s.route = t3_kernel::Route::Home;
+    expand_all(s);
+}
+
+fn long_text(s: &mut AppState) {
+    for p in &mut s.model.projects {
+        p.name = format!("{}-with-a-very-long-monorepo-package-name", p.name);
     }
+    for t in &mut s.model.threads {
+        t.title = format!(
+            "{} so the title runs well past the edge of the sidebar column",
+            t.title
+        );
+        t.environment_label = "build-box-with-a-long-hostname.internal.example".into();
+    }
+    expand_all(s);
+}
+
+/// Hundreds of active threads (a virtual list) and a long Settled shelf that pages.
+fn many(s: &mut AppState) {
+    let titles = [
+        "Refactor the session store",
+        "Add retries to the uploader",
+        "Investigate slow cold starts",
+        "Document the release process",
+    ];
+    for n in 0..240 {
+        let mut t = fixture::thread(
+            &format!("t-many-{n}"),
+            if n % 3 == 0 { "p-api" } else { "p-web" },
+            &format!("{} #{n}", titles[n % titles.len()]),
+            t3_kernel::ThreadStatus::Idle,
+            7 + n as i64 * 37,
+        );
+        if n >= 200 {
+            t.settled = true;
+        }
+        s.model.threads.push(t);
+    }
+    s.slots.get_mut::<SidebarState>().settled_expanded = true;
 }

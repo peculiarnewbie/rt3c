@@ -1,6 +1,7 @@
 {
-  "_comment": "What capture.mjs seeds into the isolated upstream server. Mirrors t3_kernel::fixture::sample_model(); a test there keeps the two in step. `replay` is the Replay (dev) scenario each thread's turn plays; `reply` overwrites the replayed assistant text.",
+  "_comment": "What capture.mjs seeds into the isolated upstream server. Mirrors t3_kernel::fixture::sample_model(); a test there keeps the two in step. `replay` is the Replay (dev) scenario each thread's turn plays; `reply` overwrites the replayed assistant text. `section` places the thread in the sidebar: pinned, snoozed (indefinitely) or settled; omitted is active. `environment` labels the web app's environment like the fixture's.",
   "now": "2025-12-03T12:00:00.000Z",
+  "environment": { "label": "Local", "machine": "laptop" },
   "projects": [
     { "id": "p-web", "name": "acme-web" },
     { "id": "p-api", "name": "acme-api" }
@@ -13,8 +14,9 @@
       "reply": "The test clicks Sign in before the form has hydrated. I'll wait for the form's ready marker before clicking, then run it 50 times to confirm."
     },
     { "id": "t-2", "project": "p-web", "title": "Dark mode for settings", "status": "needs-input", "minsAgo": 40, "replay": "approval" },
-    { "id": "t-3", "project": "p-web", "title": "Bump Vite to 8", "status": "idle", "minsAgo": 1560, "replay": "multi-turn" },
+    { "id": "t-3", "project": "p-web", "title": "Bump Vite to 8", "status": "idle", "minsAgo": 1560, "replay": "multi-turn", "section": "pinned" },
     { "id": "t-4", "project": "p-api", "title": "Rate limit the upload route", "status": "failed", "minsAgo": 15, "replay": "multi-turn" },
-    { "id": "t-5", "project": "p-api", "title": "Explain the auth middleware", "status": "idle", "minsAgo": 8640, "replay": "multi-turn" }
+    { "id": "t-5", "project": "p-api", "title": "Explain the auth middleware", "status": "idle", "minsAgo": 8640, "replay": "multi-turn", "section": "settled" },
+    { "id": "t-6", "project": "p-api", "title": "Upgrade the CI runners", "status": "idle", "minsAgo": 180, "replay": "multi-turn", "section": "snoozed" }
   ]
 }
