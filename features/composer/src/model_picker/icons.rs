@@ -17,9 +17,7 @@ use t3_ui::{Palette, type_scale};
 pub fn provider_icon(driver: &str, display_name: &str, size: f32, ink: Color, p: &Palette) -> El {
     match driver {
         "codex" => icon(&OPENAI, size).color(ink),
-        // Claude's brand colour is `#d97757`; the palette has no token for it.
-        // TODO(t3-ui): Claude's brand fill (`#d97757` light and dark).
-        "claudeAgent" => icon(&CLAUDE, size).color(p.destructive),
+        "claudeAgent" => icon(&CLAUDE, size).color(p.provider_claude),
         "opencode" => icon(&OPENCODE, size).color(p.fg),
         "cursor" => icon(&CURSOR, size).color(p.fg),
         _ => el().size(size, size).center().child(
@@ -124,11 +122,10 @@ pub fn rail_star(p: &Palette, size: f32) -> El {
 
 /// Lucide `star`: an outline when the model is not a favorite, filled when it is.
 pub fn star(p: &Palette, filled: bool, size: f32) -> El {
-    // `fill-current text-warning` for a favorite. The palette has no `--warning` token.
-    // TODO(t3-ui): a `--warning` palette token (amber-500).
+    // `fill-current text-warning` for a favorite.
     let mut star = icon(if filled { &STAR_FILLED } else { &STAR_OUTLINE }, size);
     if filled {
-        star = star.color(p.destructive);
+        star = star.color(p.warning);
     } else {
         star = star.color(p.muted_fg);
     }
