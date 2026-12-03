@@ -170,7 +170,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-tokens",
       "title": "t3-ui: status colours, project icon colours and shared icons",
       "tier": "strong",
