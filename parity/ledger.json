@@ -97,7 +97,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "K-001",
       "title": "Model: work entries, pending approvals, providers/models and turn diffs",
       "tier": "strong",
