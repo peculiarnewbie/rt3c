@@ -317,7 +317,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-tooltip",
       "title": "Tooltip",
       "tier": "swarm",
