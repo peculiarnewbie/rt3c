@@ -10,6 +10,7 @@ use t3_kernel::{AppState, Message, MessageRole, TimelineItem};
 use t3_ui::{Palette, palette};
 
 use crate::LANE_MAX;
+use crate::approval;
 use crate::markdown;
 use crate::work;
 
@@ -30,8 +31,9 @@ pub(crate) fn timeline_row(s: &AppState, item: &TimelineItem, bubble_max: f32, l
     match item {
         TimelineItem::Message(i) => message_row(s, *i, bubble_max, lane_w),
         TimelineItem::Work(group) => work::group_row(s, group, lane_w),
-        // Pending approvals have their own card; the row is reserved in the list until then.
-        TimelineItem::Approval(_) => col(),
+        TimelineItem::Approval(index) => {
+            approval::approval_row(s, &s.model.approvals[*index], lane_w)
+        }
     }
 }
 
