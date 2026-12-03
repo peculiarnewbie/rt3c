@@ -521,7 +521,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-timeline-approval",
       "title": "Timeline: pending approval row and actions",
       "tier": "swarm",
