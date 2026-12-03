@@ -7,7 +7,7 @@
 //! field is upstream's unstyled Tiptap editor: `text-sm` at `leading-relaxed`,
 //! `min-h-[calc(2lh+--spacing(2))]`, `max-h-52`, scrolling inside.
 
-use rune::{Color, El, ScrollSpec, Shadow, TextEdit, TextStyle, col, row, text_input};
+use rune::{El, ScrollSpec, Shadow, TextEdit, TextStyle, col, row, text_input};
 use t3_kernel::{AppState, Thread};
 use t3_ui::palette::over;
 use t3_ui::{Palette, type_scale};
@@ -29,14 +29,15 @@ const FIELD_MAX_H: f32 = 208.0;
 const PLACEHOLDER: &str = "Ask anything. @ files, $ skills, / commands";
 
 pub(super) fn view(
+    s: &AppState,
     thread: &Thread,
     edit: &TextEdit,
     has_content: bool,
     running: bool,
-    dark: bool,
     p: &Palette,
 ) -> El {
     let surface = crate::surface(p);
+    let dark = s.dark;
     // Light: `rgb(0 0 0 / 8%)`; dark: white at 5% (`--chat-composer-outline`). The palette has no
     // outline token; the closest are the foreground at that alpha in light and `primary-foreground`
     // (the palette's white) in dark.
@@ -58,7 +59,7 @@ pub(super) fn view(
         .fill(surface)
         .border(1.0, outline)
         .child(body(thread, edit, p))
-        .child(footer(thread, has_content, running, p, surface));
+        .child(footer(s, thread, has_content, running, p));
     if dark {
         // `dark:shadow-none`, and the after layer's `inset-shadow-2xs` in
         // `--chat-composer-highlight` (white at 3%).
@@ -128,24 +129,32 @@ fn body(thread: &Thread, edit: &TextEdit, p: &Palette) -> El {
         )
 }
 
-/// `data-chat-composer-footer="true"`: `flex items-center px-2 pb-2`. The grown left side holds
-/// the model picker, effort, permissions, attach and speech controls upstream; this card leaves
-/// it empty and keeps the primary action at the right edge.
-fn footer(thread: &Thread, has_content: bool, running: bool, p: &Palette, surface: Color) -> El {
+/// `data-chat-composer-footer="true"`: `flex items-center px-2 pb-2`. Upstream right-aligns the
+/// controls row (`justify-end`, `gap-0.5`) directly before the primary action; the model picker
+/// now fills its first slot. Effort, permissions, attach and speech controls are other cards.
+fn footer(s: &AppState, thread: &Thread, has_content: bool, running: bool, p: &Palette) -> El {
     row()
         .key("composer/footer")
         .w_full()
         .min_w(0.0)
         .px(8.0)
         .pb(8.0)
+        .gap(8.0)
         .center_y()
-        .child(el_grow())
-        .child(actions::primary(thread, has_content, running, p, surface))
-}
-
-fn el_grow() -> El {
-    rune::el()
-        .key("composer/footer-controls")
-        .grow(1.0)
-        .min_w(0.0)
+        .child(
+            row()
+                .key("composer/footer-controls")
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(2.0)
+                .justify_end()
+                .child(crate::model_picker::trigger(s, &thread.id)),
+        )
+        .child(actions::primary(
+            thread,
+            has_content,
+            running,
+            p,
+            crate::surface(p),
+        ))
 }
