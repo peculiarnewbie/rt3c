@@ -1,8 +1,14 @@
-//! Scene data for the timeline: the plain-text cards' states and the Markdown constructs.
-//! Upstream's ChatMarkdown is exercised by `apps/web/src/components/ChatMarkdown.tsx` at
-//! `UPSTREAM`; each scene below is one construct a reader can compare against the web app.
+//! Scene data for the timeline: the plain-text cards' states, the Markdown constructs and the
+//! work-log groups (`t-work`). Upstream's ChatMarkdown is exercised by
+//! `apps/web/src/components/ChatMarkdown.tsx` at `UPSTREAM`; each scene below is one construct a
+//! reader can compare against the web app.
 
-use t3_kernel::{AppState, Message, MessageRole};
+use t3_kernel::{
+    AppState, Message, MessageRole, TimelineItem, WorkEntry, WorkIcon, WorkItemKind, WorkStatus,
+    WorkTone, fixture,
+};
+
+use crate::work::WorkLogState;
 
 fn message(id: &str, role: MessageRole, text: &str) -> Message {
     Message {
@@ -354,4 +360,106 @@ pub fn markdown_many(s: &mut AppState) {
         });
     }
     s.model.messages = messages;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Work-log scenes: the fixture thread `t-work` (three turns, the last still running), with the
+// group and entry states a reader can reach by pressing rows.
+
+/// Every work group in the open thread, in timeline order.
+fn work_group_ids(s: &AppState) -> Vec<String> {
+    s.model
+        .timeline()
+        .into_iter()
+        .filter_map(|item| match item {
+            TimelineItem::Work(group) => Some(group.id),
+            _ => None,
+        })
+        .collect()
+}
+
+fn open_work_thread(s: &mut AppState) {
+    fixture::open_thread(s, fixture::WORK_THREAD);
+}
+
+/// `t-work` as it first opens: every group closed, only the rows between messages.
+pub fn work_default(s: &mut AppState) {
+    open_work_thread(s);
+}
+
+/// `t-work` with every group header pressed open: all entries listed, none of their details.
+pub fn work_expanded(s: &mut AppState) {
+    open_work_thread(s);
+    s.slots.get_mut::<WorkLogState>().expanded_groups = work_group_ids(s);
+}
+
+/// The live group open on its own: the declined command, the edit, the rename and the running test.
+pub fn work_live(s: &mut AppState) {
+    open_work_thread(s);
+    let id = work_group_ids(s).pop();
+    if let Some(id) = id {
+        s.slots.get_mut::<WorkLogState>().expanded_groups = vec![id];
+    }
+}
+
+/// The live group with a thought in it, so the closed row carries the live thought line above the
+/// running entry (`LiveWorkEntryTimelineRow`).
+pub fn work_live_thought(s: &mut AppState) {
+    open_work_thread(s);
+    let thought = WorkEntry {
+        id: "w-thought".into(),
+        run_id: Some("r-3".into()),
+        after_message: Some("w-m3".into()),
+        created_at_ms: fixture::NOW_MS - 90_000,
+        kind: WorkItemKind::Reasoning,
+        tone: WorkTone::Thinking,
+        icon: WorkIcon::Brain,
+        label: "Thinking".into(),
+        detail: Some(
+            "**Checking the fixture rename**\n\nThe files now live next to the others, so the \
+             import in the login test needs the new path. I'll run the suite once the move is in."
+                .into(),
+        ),
+        ..WorkEntry::default()
+    };
+    match s.model.work_log.iter().position(|e| e.id == "w-e12") {
+        Some(at) => s.model.work_log.insert(at, thought),
+        None => s.model.work_log.push(thought),
+    }
+}
+
+/// Every group open and the entries with output or files open: command output, an edit's files
+/// and a passing run's result.
+pub fn work_entry_detail(s: &mut AppState) {
+    work_expanded(s);
+    s.slots.get_mut::<WorkLogState>().expanded_entries =
+        ["w-e5", "w-e6", "w-e7"].map(String::from).to_vec();
+}
+
+/// An error entry after the running turn: the destructive row upstream draws for a failed run.
+pub fn work_error(s: &mut AppState) {
+    open_work_thread(s);
+    s.model.work_log.push(WorkEntry {
+        id: "w-error".into(),
+        run_id: Some("r-4".into()),
+        after_message: Some("w-m3".into()),
+        created_at_ms: fixture::NOW_MS - 20_000,
+        kind: WorkItemKind::Error,
+        tone: WorkTone::Error,
+        status: WorkStatus::Failed,
+        icon: WorkIcon::CircleAlert,
+        label: "The provider run failed".into(),
+        detail: Some(
+            "The connection closed while the model was responding. The thread can continue from \
+             the last message."
+                .into(),
+        ),
+        ..WorkEntry::default()
+    });
+}
+
+/// `t-work` in the light theme.
+pub fn work_light(s: &mut AppState) {
+    open_work_thread(s);
+    s.dark = false;
 }

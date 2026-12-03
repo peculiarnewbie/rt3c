@@ -1,14 +1,17 @@
-//! One timeline row: the user's bubble on the right, the assistant's reply on the left.
-//! Upstream: `TimelineUserMessageRow.tsx` and `TimelineAssistantRows.tsx` at `UPSTREAM`; the
-//! row's outer padding comes from `TimelineRowContent` in `MessagesTimeline.tsx`. Both bodies
-//! render through `ChatMarkdown` upstream, so both do here (see [`crate::markdown`]).
+//! One timeline row: the user's bubble on the right, the assistant's reply on the left, or the
+//! work between them ([`crate::work`]). Upstream: `TimelineUserMessageRow.tsx`,
+//! `TimelineAssistantRows.tsx` and the `work`/`work-live`/`work-toggle` rows of
+//! `MessagesTimeline.tsx` at `UPSTREAM`; the row's outer padding comes from `TimelineRowContent`
+//! in `MessagesTimeline.tsx`. Both message bodies render through `ChatMarkdown` upstream, so both
+//! do here (see [`crate::markdown`]).
 
 use rune::{El, col, row};
-use t3_kernel::{AppState, Message, MessageRole};
+use t3_kernel::{AppState, Message, MessageRole, TimelineItem};
 use t3_ui::{Palette, palette};
 
 use crate::LANE_MAX;
 use crate::markdown;
+use crate::work;
 
 /// `pb-4` under a user message.
 const USER_ROW_PB: f32 = 16.0;
@@ -22,6 +25,15 @@ const ASSISTANT_META_GAP: f32 = 6.0;
 const ASSISTANT_INSET: f32 = 4.0;
 /// `p-3` inside the user bubble.
 const BUBBLE_PAD: f32 = 12.0;
+
+pub(crate) fn timeline_row(s: &AppState, item: &TimelineItem, bubble_max: f32, lane_w: f32) -> El {
+    match item {
+        TimelineItem::Message(i) => message_row(s, *i, bubble_max, lane_w),
+        TimelineItem::Work(group) => work::group_row(s, group, lane_w),
+        // Pending approvals have their own card; the row is reserved in the list until then.
+        TimelineItem::Approval(_) => col(),
+    }
+}
 
 pub(crate) fn message_row(s: &AppState, i: usize, bubble_max: f32, lane_w: f32) -> El {
     let p = palette(s.dark);
