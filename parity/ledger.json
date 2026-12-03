@@ -191,7 +191,7 @@
         "apps/web/src/components/ui/switch.tsx"
       ],
       "accept": [
-        "role switch, checked state, spring like rune's hello example",
+        "role switch, checked state; thumb slides over 150 ms and track colour fades over 200 ms, as switch.tsx's transitions",
         "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
       ]
     },
@@ -300,7 +300,7 @@
       ],
       "accept": [
         "modal scope traps focus; Escape closes",
-        "sizes sm/md/lg from dialog-styles.ts",
+        "the variants in dialog.tsx (default is max-w-lg) and popup styles from dialog-styles.ts",
         "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
       ]
     },
@@ -359,7 +359,7 @@
     {
       "status": "done",
       "id": "F-chat-header",
-      "title": "Chat header: thread title, project, branch",
+      "title": "Chat header: project and thread title",
       "tier": "swarm",
       "deps": [],
       "region": "ChatHeader",
@@ -371,8 +371,8 @@
         "apps/web/src/components/WorkspaceBreadcrumb.tsx"
       ],
       "accept": [
-        "title truncates with fade",
-        "shows the project name and branch from the fixture thread"
+        "title truncates with an ellipsis",
+        "shows the project name and title from the fixture thread"
       ]
     },
     {
@@ -435,10 +435,11 @@
         "apps/web/src/components/chat/WorkLog.tsx",
         "apps/web/src/components/chat/TimelineWorkEntryRow.tsx",
         "apps/web/src/components/chat/TimelineWorkGroupRows.tsx",
-        "apps/web/src/components/chat/TimelineToolActivityIcon.tsx"
+        "apps/web/src/components/chat/TimelineToolActivityIcon.tsx",
+        "packages/client-runtime/src/work-log/presentation.ts"
       ],
       "accept": [
-        "collapsed 'Used N tools' group expands on press"
+        "a collapsed tool-call group shows the summary label from work-log/presentation.ts and expands on press"
       ]
     },
     {

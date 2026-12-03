@@ -50,7 +50,8 @@ Rune takes many minutes to compile from scratch, so reuse the main checkout's bu
 \`[ -d target ] || cp -a --reflink=auto /home/bolt/git/rt3c/target ./target\`
 Several agents share this machine and only one Rust build may run at a time. Run EVERY cargo command
 (build, check, test, run, clippy) under the shared lock, e.g.
-\`flock /home/bolt/git/rt3c/target/build.lock cargo build -p rt3c\`. Waiting on it is normal.
+\`flock /home/bolt/git/rt3c/target/build.lock cargo build -p rt3c\`. Waiting on it is normal: never end
+your turn to wait for a build. Keep going until the card is committed or you are blocked.
 
 ## Port this upstream code (T3 Code at ${upstream.slice(0, 10)}, checked out at /home/bolt/git/refs/t3code-upstream)
 ${c.reads.map((r) => `- ${r}`).join("\n")}
@@ -58,6 +59,11 @@ Read these files fully before writing anything. Match what a user sees: layout, 
 and behaviour. Ignore React-only plumbing (hooks, contexts, memoisation). Cite the upstream file in a
 comment at the top of each file you write. Where upstream shows things rt3c has no data for yet,
 build what you can and list the rest under "still differs".
+The "Done means" list below is a summary written without the code open. Where a line contradicts the
+upstream files, upstream wins: build what upstream does and say which line you overrode and why.
+If upstream uses a colour, size or font that crates/t3-ui doesn't have yet, use the closest one there,
+mark the spot \`// TODO(t3-ui): <upstream token, e.g. --message-surface>\`, and list it under "still
+differs". Never write a literal colour or derive one by mixing palette colours.
 
 ## You may change only
 ${c.writes.map((w) => `- ${w}`).join("\n")}${generated}

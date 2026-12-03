@@ -33,6 +33,8 @@ After adding or renaming a feature folder, run `node scripts/sync-features.mjs`.
 ## Rules
 
 - Change only the paths your card lists. If you need something else (a model field, a primitive, an intent), stop and say so under "Blocked on". Don't work around it.
+- Where your card's "Done means" contradicts the upstream code, upstream wins; say which line you overrode.
+- A colour, size or font upstream uses that `crates/t3-ui` lacks: use the closest one there, mark it `// TODO(t3-ui): <upstream token>`, and list it under "still differs". Never derive a colour by mixing palette colours.
 - No file over 800 lines. Split into modules.
 - No `unsafe`.
 - Behaviour with modes or phases (hover delays, menus, drags, requests) is an explicit state machine: one `enum State` whose variants carry only their own data, and one `fn step(&mut State, Event) -> Effects` (`rune::machine`). Not a cluster of booleans and `Option`s.
