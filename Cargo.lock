@@ -2602,6 +2602,7 @@ dependencies = [
  "rune",
  "t3-feature-chat-header",
  "t3-feature-no-active-thread",
+ "t3-feature-settings-appearance",
  "t3-feature-settings-shell",
  "t3-feature-sidebar",
  "t3-feature-sidebar-chrome",
@@ -3254,6 +3255,15 @@ dependencies = [
 
 [[package]]
 name = "t3-feature-no-active-thread"
+version = "0.0.1"
+dependencies = [
+ "rune",
+ "t3-kernel",
+ "t3-ui",
+]
+
+[[package]]
+name = "t3-feature-settings-appearance"
 version = "0.0.1"
 dependencies = [
  "rune",

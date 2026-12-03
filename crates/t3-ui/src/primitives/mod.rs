@@ -12,6 +12,7 @@ pub mod input;
 pub mod kbd;
 pub mod menu;
 pub mod select;
+pub mod settings;
 pub mod spinner;
 pub mod switch;
 pub mod textarea;
@@ -40,5 +41,6 @@ pub fn stories() -> Vec<(&'static str, fn(&Palette) -> El)> {
         ("select", select::story),
         ("toast", toast::story),
         ("empty", empty::story),
+        ("settings", settings::story),
     ]
 }
