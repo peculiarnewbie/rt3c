@@ -1,0 +1,30 @@
+{
+ "tag": "orchestration.getThreadProjection",
+ "frames": [
+  {
+   "_tag": "Exit",
+   "requestId": "9",
+   "exit": {
+    "_tag": "Failure",
+    "cause": [
+     {
+      "_tag": "Fail",
+      "error": {
+       "_tag": "OrchestrationV2GetThreadProjectionError",
+       "threadId": "no-such-thread",
+       "message": "Failed to load orchestration V2 thread no-such-thread",
+       "cause": {
+        "name": "OrchestratorProjectionError",
+        "message": "Failed to load orchestration projection for thread no-such-thread.",
+        "cause": {
+         "name": "ProjectionStoreThreadNotFoundError",
+         "message": "No orchestration projection exists for thread no-such-thread."
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

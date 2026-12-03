@@ -1,0 +1,18 @@
+{
+ "tag": "server.getConfig",
+ "frames": [
+  {
+   "_tag": "Exit",
+   "requestId": "10",
+   "exit": {
+    "_tag": "Failure",
+    "cause": [
+     {
+      "_tag": "Die",
+      "defect": "Expected object | array"
+     }
+    ]
+   }
+  }
+ ]
+}
