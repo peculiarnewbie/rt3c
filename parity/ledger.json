@@ -68,7 +68,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-000",
       "title": "Parity capture: screenshot T3 web on the fixture and diff against rt3c",
       "tier": "strong",
