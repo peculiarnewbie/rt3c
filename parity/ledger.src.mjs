@@ -88,7 +88,7 @@ const cards = [
     ["UI-textarea"], ["Enter sends, Shift+Enter newline", "Send becomes Stop while the thread runs", "pushes Intent::SendMessage / StopTurn"]),
   feature("composer-model-picker", "Composer: provider and model picker", "Composer",
     [C + "ProviderModelPicker.tsx", C + "ModelPickerContent.tsx", C + "ModelListRow.tsx", C + "ModelPickerSidebar.tsx"],
-    ["F-composer", "UI-menu"], ["lists fixture providers and models; filter by typing"], { extraDeps: ["K-001"] }),
+    ["F-composer", "UI-menu"], ["extends features/composer (no new feature folder): the picker trigger sits in the composer footer's left side and opens the picker popup", "lists fixture providers and models; filter by typing", "choosing a model pushes Intent::SelectModel"], { extraDeps: ["K-001"], folder: "composer" }),
   // F-thread-status was dropped: F-sidebar-sections draws the status pills (resolveThreadStatusPill).
   // The rest of ThreadStatusIndicators.tsx (PR badges, terminal status, remote machine) needs PR,
   // terminal and environment data in the model first; add a card for it after W-003.

@@ -569,7 +569,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-composer-model-picker",
       "title": "Composer: provider and model picker",
       "tier": "swarm",
@@ -580,7 +580,7 @@
       ],
       "region": "Composer",
       "writes": [
-        "features/composer-model-picker/"
+        "features/composer/"
       ],
       "reads": [
         "apps/web/src/components/chat/ProviderModelPicker.tsx",
@@ -589,7 +589,9 @@
         "apps/web/src/components/chat/ModelPickerSidebar.tsx"
       ],
       "accept": [
-        "lists fixture providers and models; filter by typing"
+        "extends features/composer (no new feature folder): the picker trigger sits in the composer footer's left side and opens the picker popup",
+        "lists fixture providers and models; filter by typing",
+        "choosing a model pushes Intent::SelectModel"
       ]
     },
     {
