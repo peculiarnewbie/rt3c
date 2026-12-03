@@ -2590,6 +2590,7 @@ version = "0.0.1"
 dependencies = [
  "rune",
  "t3-feature-chat-header",
+ "t3-feature-settings-shell",
  "t3-feature-sidebar",
  "t3-feature-timeline-messages",
  "t3-kernel",
@@ -3209,6 +3210,15 @@ dependencies = [
 
 [[package]]
 name = "t3-feature-chat-header"
+version = "0.0.1"
+dependencies = [
+ "rune",
+ "t3-kernel",
+ "t3-ui",
+]
+
+[[package]]
+name = "t3-feature-settings-shell"
 version = "0.0.1"
 dependencies = [
  "rune",
