@@ -355,7 +355,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-dialog",
       "title": "Dialog and alert dialog",
       "tier": "swarm",
