@@ -357,7 +357,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-chat-header",
       "title": "Chat header: thread title, project, branch",
       "tier": "swarm",
