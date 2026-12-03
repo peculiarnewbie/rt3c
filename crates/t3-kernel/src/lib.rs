@@ -14,4 +14,4 @@ pub use feature::{Feature, Region, install_registry, registry};
 pub use intent::Intent;
 pub use model::*;
 pub use slots::Slots;
-pub use state::{AppState, DiffSelection, Route, View};
+pub use state::{AppState, DiffSelection, Route, ThemeMode, View};

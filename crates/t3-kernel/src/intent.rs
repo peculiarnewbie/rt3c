@@ -17,6 +17,8 @@ pub enum Intent {
     CloseSettings,
     ToggleSidebar,
     ToggleRightPanel,
+    /// Settings → Appearance: light, dark or follow the system.
+    SetTheme(crate::ThemeMode),
     /// Answer a pending approval with one of its options' decision.
     RespondToApproval {
         thread: ThreadId,

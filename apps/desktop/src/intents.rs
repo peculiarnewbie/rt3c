@@ -2,7 +2,7 @@
 //! server become RPCs here; features never change.
 
 use rune::Tx;
-use t3_kernel::{AppState, Intent, Route};
+use t3_kernel::{AppState, Intent, Route, ThemeMode};
 
 pub fn poll(s: &mut AppState, _now: f64, _tx: &mut Tx) -> bool {
     if s.intents.is_empty() {
@@ -15,6 +15,16 @@ pub fn poll(s: &mut AppState, _now: f64, _tx: &mut Tx) -> bool {
             Intent::CloseSettings => s.route = Route::Home,
             Intent::ToggleSidebar => s.sidebar_open = !s.sidebar_open,
             Intent::ToggleRightPanel => s.right_panel_open = !s.right_panel_open,
+            Intent::SetTheme(mode) => {
+                s.theme = mode;
+                match mode {
+                    ThemeMode::Light => s.dark = false,
+                    ThemeMode::Dark => s.dark = true,
+                    // TODO: follow the OS appearance (Rune reads it on Linux via the portal);
+                    // until then System keeps the current palette.
+                    ThemeMode::System => {}
+                }
+            }
             Intent::NewThread { .. } | Intent::SendMessage { .. } | Intent::StopTurn(_) => {
                 // Needs the server: lands with the t3-wire client (card W-003).
             }

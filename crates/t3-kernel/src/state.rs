@@ -27,12 +27,24 @@ pub struct DiffSelection {
     pub file: Option<String>,
 }
 
+/// The user's theme mode (Settings → Appearance). `System` follows the OS appearance.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ThemeMode {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 /// The single Rune state type of the app.
 #[derive(Default)]
 pub struct AppState {
     pub model: Model,
     pub route: Route,
+    /// Whether the dark palette is in use; follows `theme`. Features read this, never write it.
     pub dark: bool,
+    /// The chosen theme mode; change it with [`Intent::SetTheme`].
+    pub theme: ThemeMode,
     pub sidebar_open: bool,
     pub right_panel_open: bool,
     /// The diff panel's turn and file.
