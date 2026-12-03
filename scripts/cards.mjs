@@ -31,6 +31,10 @@ the root of this worktree.
 
 # Card ${c.id}: ${c.title}
 
+## Setup (once, before building)
+Rune takes many minutes to compile from scratch, so reuse the main checkout's build:
+\`[ -d target ] || cp -r --reflink=auto /home/bolt/git/rt3c/target ./target\`
+
 ## Port this upstream code (T3 Code at ${upstream.slice(0, 10)}, checked out at /home/bolt/git/refs/t3code-upstream)
 ${c.reads.map((r) => `- ${r}`).join("\n")}
 Read these files fully before writing anything. Match what a user sees: layout, spacing, colours, text,

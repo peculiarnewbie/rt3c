@@ -2,7 +2,7 @@
   "upstream": "23edd5bf83519a18e85277abc618d79e07447513",
   "cards": [
     {
-      "status": "todo",
+      "status": "doing",
       "id": "W-001",
       "title": "Generate Rust types for every RPC from contract/contract.json",
       "tier": "strong",
@@ -68,7 +68,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-000",
       "title": "Parity capture: screenshot T3 web on the fixture and diff against rt3c",
       "tier": "strong",
@@ -127,7 +127,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-badge",
       "title": "Badge",
       "tier": "swarm",
@@ -145,7 +145,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-kbd",
       "title": "Kbd (keyboard shortcut chip)",
       "tier": "swarm",
@@ -357,7 +357,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-chat-header",
       "title": "Chat header: thread title, project, branch",
       "tier": "swarm",
@@ -376,7 +376,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-timeline-messages",
       "title": "Timeline: user and assistant message rows (plain text)",
       "tier": "swarm",
