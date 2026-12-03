@@ -1,0 +1,20 @@
+{
+  "_comment": "What capture.mjs seeds into the isolated upstream server. Mirrors t3_kernel::fixture::sample_model(); a test there keeps the two in step. `replay` is the Replay (dev) scenario each thread's turn plays; `reply` overwrites the replayed assistant text.",
+  "now": "2025-12-03T12:00:00.000Z",
+  "projects": [
+    { "id": "p-web", "name": "acme-web" },
+    { "id": "p-api", "name": "acme-api" }
+  ],
+  "threads": [
+    {
+      "id": "t-1", "project": "p-web", "title": "Fix the flaky login test", "status": "running", "minsAgo": 2,
+      "replay": "multi-turn",
+      "message": "The login test fails about one run in five. Can you find out why?",
+      "reply": "The test clicks Sign in before the form has hydrated. I'll wait for the form's ready marker before clicking, then run it 50 times to confirm."
+    },
+    { "id": "t-2", "project": "p-web", "title": "Dark mode for settings", "status": "needs-input", "minsAgo": 40, "replay": "approval" },
+    { "id": "t-3", "project": "p-web", "title": "Bump Vite to 8", "status": "idle", "minsAgo": 1560, "replay": "multi-turn" },
+    { "id": "t-4", "project": "p-api", "title": "Rate limit the upload route", "status": "failed", "minsAgo": 15, "replay": "multi-turn" },
+    { "id": "t-5", "project": "p-api", "title": "Explain the auth middleware", "status": "idle", "minsAgo": 8640, "replay": "multi-turn" }
+  ]
+}

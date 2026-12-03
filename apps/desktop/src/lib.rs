@@ -42,6 +42,8 @@ pub fn app() -> App<AppState> {
     App::new(AppSpec {
         scenes: scenes(),
         poll: Some(intents::poll),
+        fonts: t3_ui::FONTS,
+        families: t3_ui::FAMILIES,
         ..AppSpec::new("T3 Code", (1280.0, 800.0), init, shell::view)
     })
 }
