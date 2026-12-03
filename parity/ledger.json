@@ -569,7 +569,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-composer-model-picker",
       "title": "Composer: provider and model picker",
       "tier": "swarm",
