@@ -115,8 +115,8 @@ pub fn view(s: &AppState, p: &Palette, file: usize, collapsed: bool) -> El {
             text(format!("+{additions}"))
                 .key("diff-panel/file-additions")
                 .font(type_scale::XS.mono())
-                // TODO(t3-ui): --diff-addition-foreground (emerald-700/400) has no token.
-                .color(p.fg),
+                // --diff-addition-foreground is emerald-400/700, the palette's success_fg.
+                .color(p.success_fg),
         )
         .child(
             text(format!("-{deletions}"))
@@ -130,9 +130,9 @@ pub fn view(s: &AppState, p: &Palette, file: usize, collapsed: bool) -> El {
 fn status_mark(p: &Palette, status: FileStatus) -> (&'static Icon, Color) {
     match status {
         FileStatus::Added => (
-            // TODO(t3-ui): --diff-addition (emerald-500) has no token.
+            // --diff-addition is emerald-500, the palette's success.
             &icons::SYMBOL_ADDED,
-            p.fg,
+            p.success,
         ),
         FileStatus::Deleted => (&icons::SYMBOL_DELETED, p.destructive),
         // Pierre paints rename-pure as `diffs-modified-base`; `--primary` is the nearest blue.

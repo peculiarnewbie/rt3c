@@ -123,8 +123,8 @@ pub fn view(
                     text(format!("+{}", compact(additions)))
                         .key("diff-panel/additions")
                         .font(type_scale::XS.mono())
-                        // TODO(t3-ui): --diff-addition-foreground (emerald-700/400) has no token.
-                        .color(p.fg),
+                        // --diff-addition-foreground is emerald-400/700, the palette's success_fg.
+                        .color(p.success_fg),
                 )
                 .child(
                     text(format!("-{}", compact(deletions)))

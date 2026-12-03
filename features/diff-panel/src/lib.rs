@@ -161,9 +161,8 @@ fn banner(p: &t3_ui::Palette, label: &str) -> El {
         .border_sides([0.0, 0.0, 1.0, 0.0], p.border)
         .border_layout()
         .child(
-            // TODO(t3-ui): --text-2xs (11 pt); `type_scale` stops at XS (12 pt).
             text(label.to_string())
-                .font(type_scale::XS)
+                .font(type_scale::TWO_XS)
                 .color(p.muted_fg),
         )
 }

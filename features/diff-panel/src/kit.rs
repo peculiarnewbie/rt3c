@@ -3,9 +3,8 @@
 //! the rest of the window. Upstream: `apps/web/src/index.css`'s diff tokens and
 //! `apps/web/src/components/diffs/StyledDiffCodeView.tsx`.
 //!
-//! TODO(t3-ui): `--diff-addition` / `--diff-addition-foreground` (emerald-500 / emerald-400)
-//! have no token in `Palette`, so added lines, the file-state icon and `+N` counts use
-//! `--foreground`. Deletions use `--destructive`, which is upstream's red family.
+//! `--diff-addition` / `--diff-addition-foreground` are emerald-500 / emerald-400 (700 in light),
+//! the palette's `success` / `success_fg`. Deletions use `--destructive`, upstream's red family.
 
 use rune_kit::{Kit, Palette as KitPalette, StateColors};
 use t3_ui::palette;
@@ -34,9 +33,9 @@ pub fn kit(s: &t3_kernel::AppState) -> Kit {
         },
         success: StateColors {
             bg: p.muted,
-            fg: p.fg,
+            fg: p.success_fg,
             border: p.border,
-            icon: p.fg,
+            icon: p.success,
         },
         danger: StateColors {
             bg: p.muted,
