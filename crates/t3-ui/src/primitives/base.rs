@@ -72,3 +72,17 @@ pub fn list_row(p: &Palette, selected: bool) -> El {
 pub fn separator(p: &Palette) -> El {
     el().w_full().h(1.0).fill(p.border)
 }
+
+/// The button's variants side by side, for the `ui-gallery` scene.
+pub fn story(p: &Palette) -> El {
+    [
+        ("Button", ButtonVariant::Default),
+        ("Secondary", ButtonVariant::Secondary),
+        ("Ghost", ButtonVariant::Ghost),
+        ("Delete", ButtonVariant::Destructive),
+    ]
+    .into_iter()
+    .fold(rune::row().gap(8.0).center_y(), |r, (label, v)| {
+        r.child(button(p, label, v))
+    })
+}

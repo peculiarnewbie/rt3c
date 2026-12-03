@@ -42,6 +42,10 @@ const cards = [
     accept: ["view-model structs and fixture data for each, so the swarm cards that need them can start", "no feature code"] },
   { id: "F-sidebar", title: "Sidebar: projects and their threads (worked example)", tier: "swarm", deps: [], region: "Sidebar",
     writes: ["features/sidebar/"], reads: [W + "Sidebar.tsx", W + "sidebar/SidebarThreadRow.tsx"], accept: ["reference implementation for cards"] },
+  { id: "F-sidebar-sections", title: "Sidebar: upstream's sections (pinned, active, working, snoozed, settled) instead of project groups", tier: "strong", deps: [], region: "Sidebar",
+    writes: ["features/sidebar/", "crates/t3-kernel/src/model.rs", "crates/t3-kernel/src/fixture.rs", "parity/fixture.json"],
+    reads: [W + "Sidebar.logic.ts", W + "Sidebar.logic.test.ts", W + "Sidebar.tsx", W + "sidebar/SidebarThreadRow.tsx", W + "sidebar/SidebarListMarkers.tsx", "packages/client-runtime/src/state/thread-settled.ts"],
+    accept: ["the parity rig's sidebar case shows the same sections and rows as web (found by UI-000: web groups by status, rt3c by project)", "section logic ported with Sidebar.logic.test.ts's cases as Rust tests", "model gains only the thread fields the sections need (pinned, snoozed, settled override); fixture covers each section"] },
 
   // ---- Primitives (swarm) ----
   primitive("badge", "Badge", [UI + "badge.tsx"], ["variants: default, secondary, outline, destructive", "matches web at 1x in light and dark"]),

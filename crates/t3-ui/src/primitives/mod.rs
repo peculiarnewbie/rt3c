@@ -26,6 +26,7 @@ use rune::El;
 /// Every primitive's story, in gallery order.
 pub fn stories() -> Vec<(&'static str, fn(&Palette) -> El)> {
     vec![
+        ("button", base::story),
         ("badge", badge::story),
         ("kbd", kbd::story),
         ("spinner", spinner::story),
