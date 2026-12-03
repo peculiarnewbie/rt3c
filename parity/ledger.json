@@ -631,7 +631,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-command-palette",
       "title": "Command palette (⌘K): threads, projects, actions",
       "tier": "swarm",
