@@ -3,6 +3,7 @@
 pub fn features() -> Vec<t3_kernel::Feature> {
     let mut all = Vec::new();
     all.extend_from_slice(t3_feature_chat_header::FEATURES);
+    all.extend_from_slice(t3_feature_diff_panel::FEATURES);
     all.extend_from_slice(t3_feature_no_active_thread::FEATURES);
     all.extend_from_slice(t3_feature_settings_shell::FEATURES);
     all.extend_from_slice(t3_feature_sidebar::FEATURES);
@@ -14,6 +15,7 @@ pub fn features() -> Vec<t3_kernel::Feature> {
 pub fn scenes() -> Vec<(&'static str, fn(&mut t3_kernel::AppState))> {
     let mut all = Vec::new();
     all.extend_from_slice(t3_feature_chat_header::SCENES);
+    all.extend_from_slice(t3_feature_diff_panel::SCENES);
     all.extend_from_slice(t3_feature_no_active_thread::SCENES);
     all.extend_from_slice(t3_feature_settings_shell::SCENES);
     all.extend_from_slice(t3_feature_sidebar::SCENES);
