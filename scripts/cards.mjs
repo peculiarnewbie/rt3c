@@ -1,0 +1,97 @@
+// The card queue for the swarm.
+//
+//   node scripts/cards.mjs ready [--tier swarm]   cards whose deps are done and that nobody holds
+//   node scripts/cards.mjs brief <ID>             the full prompt to hand an agent for one card
+//   node scripts/cards.mjs set <ID> <status>      todo | doing | review | done | blocked
+//   node scripts/cards.mjs board                  every card with its status
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ledgerPath = join(root, "parity/ledger.json");
+const ledger = JSON.parse(readFileSync(ledgerPath, "utf8"));
+const byId = new Map(ledger.cards.map((c) => [c.id, c]));
+const [cmd, arg, arg2] = process.argv.slice(2);
+const STATUSES = ["todo", "doing", "review", "done", "blocked"];
+
+const isReady = (c) => c.status === "todo" && c.deps.every((d) => byId.get(d)?.status === "done");
+
+function brief(c) {
+	const upstream = ledger.upstream;
+	const example = c.id.startsWith("UI-")
+		? "crates/t3-ui/src/primitives/base.rs (how a primitive is shaped)"
+		: "features/sidebar/ (the worked example: FEATURES, SCENES, a state slot, intents)";
+	const id = c.id.replace(/^(F|UI)-/, "");
+	const scene = c.id.startsWith("UI-") ? "ui-gallery" : `${id}-default`;
+	return `You are implementing one card of rt3c, T3 Code's client rewritten in Rust on the Rune UI framework.
+Work only in this git worktree. Read AGENTS.md first; it is short and its rules are strict.
+Upstream paths below are relative to /home/bolt/git/refs/t3code-upstream; every other path is relative to
+the root of this worktree.
+
+# Card ${c.id}: ${c.title}
+
+## Port this upstream code (T3 Code at ${upstream.slice(0, 10)}, checked out at /home/bolt/git/refs/t3code-upstream)
+${c.reads.map((r) => `- ${r}`).join("\n")}
+Read these files fully before writing anything. Match what a user sees: layout, spacing, colours, text,
+and behaviour. Ignore React-only plumbing (hooks, contexts, memoisation). Cite the upstream file in a
+comment at the top of each file you write.
+
+## You may change only
+${c.writes.map((w) => `- ${w}`).join("\n")}
+Any other path fails review automatically. If you need something outside these paths (a new field on
+the model, a primitive that does not exist, a new Intent), stop and write it under "Blocked on" in your
+final message instead of working around it.
+
+## Start from
+- ${example}
+- crates/t3-ui (palette, type_scale, primitives): use these for every colour, size and font.
+- crates/t3-kernel (AppState, Model, Intent, Slots, Region): the only API a feature talks to.
+${c.region ? `- Your feature draws in Region::${c.region}.` : ""}
+
+## Done means all of these
+${c.accept.map((a) => `- ${a}`).join("\n")}
+- \`cargo build -p rt3c\` succeeds with no warnings from your files.
+- \`node scripts/guardrails.mjs --base main\` passes (run with CARD=${c.id} in the environment).
+- \`target/debug/rt3c --snap /tmp/${c.id}.png --scene ${scene}\` renders it; look at the PNG and fix what
+  differs from upstream. Add scenes to SCENES for each state worth seeing (empty, long text, light theme).
+- \`target/debug/rt3c --tree /tmp/${c.id}.json --scene ${scene}\` shows your elements with roles and labels.
+
+## Finish
+Commit on this branch with a message like \`feat(${id}): <what a user can now do>\`.
+End your reply with: what you built, the scene names, anything that still differs from upstream, and
+"Blocked on" if anything stopped you.
+`;
+}
+
+switch (cmd) {
+	case "ready": {
+		const tier = process.argv.includes("--tier") ? process.argv[process.argv.indexOf("--tier") + 1] : null;
+		const ready = ledger.cards.filter((c) => isReady(c) && (!tier || c.tier === tier));
+		for (const c of ready) console.log(`${c.id}\t${c.tier}\t${c.title}`);
+		break;
+	}
+	case "brief": {
+		const c = byId.get(arg);
+		if (!c) throw new Error(`no card ${arg}`);
+		process.stdout.write(brief(c));
+		break;
+	}
+	case "set": {
+		const c = byId.get(arg);
+		if (!c || !STATUSES.includes(arg2)) throw new Error(`usage: set <ID> <${STATUSES.join("|")}>`);
+		c.status = arg2;
+		writeFileSync(ledgerPath, JSON.stringify(ledger, null, 2) + "\n");
+		console.log(`${c.id}: ${arg2}`);
+		break;
+	}
+	case "board": {
+		for (const s of STATUSES) {
+			const cs = ledger.cards.filter((c) => c.status === s);
+			if (cs.length) console.log(`${s} (${cs.length}): ${cs.map((c) => c.id).join(" ")}`);
+		}
+		break;
+	}
+	default:
+		console.log("usage: node scripts/cards.mjs ready|brief <ID>|set <ID> <status>|board");
+}

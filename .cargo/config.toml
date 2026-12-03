@@ -1,0 +1,3 @@
+[net]
+# libgit2 stalls fetching the large Rune repository; the git CLI does not.
+git-fetch-with-cli = true

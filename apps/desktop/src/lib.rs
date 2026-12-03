@@ -1,0 +1,47 @@
+//! rt3c's app: the shell that lays out regions, fills them from `features/*`, and runs intents.
+
+mod features_gen;
+mod intents;
+mod shell;
+
+use rune::{App, AppSpec};
+use t3_kernel::{AppState, Feature};
+
+pub(crate) fn features() -> &'static [Feature] {
+    t3_kernel::registry()
+}
+
+fn init() -> AppState {
+    AppState {
+        model: t3_kernel::fixture::sample_model(),
+        route: t3_kernel::Route::Thread(t3_kernel::ThreadId("t-1".into())),
+        dark: true,
+        sidebar_open: true,
+        ..AppState::default()
+    }
+}
+
+/// Scenes for `--snap --scene <name>`: the shell's own, then every feature's.
+fn scenes() -> &'static [(&'static str, fn(&mut AppState))] {
+    let mut all: Vec<(&'static str, fn(&mut AppState))> = vec![
+        ("light", |s| s.dark = false),
+        ("home", |s| s.route = t3_kernel::Route::Home),
+        ("no-sidebar", |s| s.sidebar_open = false),
+        ("ui-gallery", |s| s.route = t3_kernel::Route::Gallery),
+        ("ui-gallery-light", |s| {
+            s.route = t3_kernel::Route::Gallery;
+            s.dark = false;
+        }),
+    ];
+    all.extend(features_gen::scenes());
+    Box::leak(all.into_boxed_slice())
+}
+
+pub fn app() -> App<AppState> {
+    t3_kernel::install_registry(features_gen::features());
+    App::new(AppSpec {
+        scenes: scenes(),
+        poll: Some(intents::poll),
+        ..AppSpec::new("T3 Code", (1280.0, 800.0), init, shell::view)
+    })
+}

@@ -1,0 +1,683 @@
+{
+  "upstream": "23edd5bf83519a18e85277abc618d79e07447513",
+  "cards": [
+    {
+      "status": "todo",
+      "id": "W-001",
+      "title": "Generate Rust types for every RPC from contract/contract.json",
+      "tier": "strong",
+      "deps": [],
+      "writes": [
+        "crates/t3-wire/",
+        "contract/"
+      ],
+      "reads": [
+        "packages/contracts/src/rpc.ts"
+      ],
+      "accept": [
+        "`node contract/export.ts` then `cargo run -p t3-wire --bin t3-wire-codegen` regenerates crates/t3-wire/src/generated/ with no diff",
+        "a typed method per RPC: payload struct, success type, error enum, stream flag",
+        "round-trips sample payloads captured from a live server"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "W-002",
+      "title": "WebSocket transport, auth ticket and Effect RPC session (native + wasm)",
+      "tier": "strong",
+      "deps": [
+        "W-001"
+      ],
+      "writes": [
+        "crates/t3-wire/"
+      ],
+      "reads": [
+        "packages/client-runtime/src/rpc/session.ts",
+        "packages/client-runtime/src/rpc/protocol.ts",
+        "packages/shared/src/socketFrameParts.ts",
+        "apps/server/src/ws.ts"
+      ],
+      "accept": [
+        "connects to a local `t3 serve` with a session token, calls server.getConfig, gets a typed answer",
+        "streams ack each chunk; ping/pong keeps the socket alive",
+        "same API on wasm32 over web-sys WebSocket"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "W-003",
+      "title": "Connection supervisor and shell/thread sync into t3_kernel::Model",
+      "tier": "strong",
+      "deps": [
+        "W-002"
+      ],
+      "writes": [
+        "crates/t3-runtime/",
+        "apps/desktop/src/intents.rs",
+        "crates/t3-kernel/src/model.rs"
+      ],
+      "reads": [
+        "packages/client-runtime/src/connection/supervisor.ts",
+        "packages/client-runtime/src/state/threads.ts",
+        "docs/internals/09_connection-runtime.md"
+      ],
+      "accept": [
+        "explicit state machine (enum State + step) for connect/backoff/probe",
+        "sidebar fills from a live server; selecting a thread streams its messages",
+        "Intent::SendMessage and StopTurn reach the server"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-000",
+      "title": "Parity capture: screenshot T3 web on the fixture and diff against rt3c",
+      "tier": "strong",
+      "deps": [],
+      "writes": [
+        "parity/",
+        "crates/t3-ui/src/primitives/base.rs",
+        "crates/t3-ui/src/palette.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/button.tsx",
+        "apps/web/src/index.css",
+        "apps/web/src/components/DevReplayHost.tsx"
+      ],
+      "accept": [
+        "`node parity/capture.mjs <case>` screenshots T3 web (dev server, Replay provider) seeded like t3_kernel::fixture",
+        "`node parity/diff.mjs <case>` writes web | rune | diff PNGs and a pixel-diff %",
+        "palette and button verified against web in both themes"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "K-001",
+      "title": "Model: work entries, pending approvals, providers/models and turn diffs",
+      "tier": "strong",
+      "deps": [],
+      "writes": [
+        "crates/t3-kernel/"
+      ],
+      "reads": [
+        "packages/contracts/src/orchestrationV2.ts",
+        "packages/contracts/src/provider.ts",
+        "packages/contracts/src/checkpointDiff.ts"
+      ],
+      "accept": [
+        "view-model structs and fixture data for each, so the swarm cards that need them can start",
+        "no feature code"
+      ]
+    },
+    {
+      "status": "done",
+      "id": "F-sidebar",
+      "title": "Sidebar: projects and their threads (worked example)",
+      "tier": "swarm",
+      "deps": [],
+      "region": "Sidebar",
+      "writes": [
+        "features/sidebar/"
+      ],
+      "reads": [
+        "apps/web/src/components/Sidebar.tsx",
+        "apps/web/src/components/sidebar/SidebarThreadRow.tsx"
+      ],
+      "accept": [
+        "reference implementation for cards"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-badge",
+      "title": "Badge",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/badge.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/badge.tsx"
+      ],
+      "accept": [
+        "variants: default, secondary, outline, destructive",
+        "matches web at 1x in light and dark",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-kbd",
+      "title": "Kbd (keyboard shortcut chip)",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/kbd.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/kbd.tsx"
+      ],
+      "accept": [
+        "renders ⌘K / Ctrl+K from a key list",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-spinner",
+      "title": "Spinner",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/spinner.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/spinner.tsx"
+      ],
+      "accept": [
+        "spins only while visible; no repaint when idle",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-switch",
+      "title": "Switch",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/switch.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/switch.tsx"
+      ],
+      "accept": [
+        "role switch, checked state, spring like rune's hello example",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-checkbox",
+      "title": "Checkbox",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/checkbox.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/checkbox.tsx"
+      ],
+      "accept": [
+        "role checkbox, checked and indeterminate",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-input",
+      "title": "Text input",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/input.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/input.tsx",
+        "apps/web/src/components/ui/input-group.tsx"
+      ],
+      "accept": [
+        "placeholder, focus ring in --ring colour, disabled",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-textarea",
+      "title": "Textarea",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/textarea.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/textarea.tsx"
+      ],
+      "accept": [
+        "grows with content up to a max height, then scrolls",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-tooltip",
+      "title": "Tooltip",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/tooltip.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/tooltip.tsx",
+        "apps/web/src/components/ui/shared-tooltip.tsx"
+      ],
+      "accept": [
+        "hover delay as a rune::machine state machine",
+        "anchored, flips at window edges",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-menu",
+      "title": "Menu / dropdown",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/menu.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/menu.tsx"
+      ],
+      "accept": [
+        "anchored popover, keyboard up/down/enter/escape",
+        "separators and disabled items",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-dialog",
+      "title": "Dialog and alert dialog",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/dialog.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/dialog.tsx",
+        "apps/web/src/components/ui/alert-dialog.tsx",
+        "apps/web/src/components/ui/dialog-styles.ts"
+      ],
+      "accept": [
+        "modal scope traps focus; Escape closes",
+        "sizes sm/md/lg from dialog-styles.ts",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-select",
+      "title": "Select",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/select.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/select.tsx"
+      ],
+      "accept": [
+        "opens a menu of options, shows the chosen one",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-toast",
+      "title": "Toast stack",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/toast.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/toast.tsx",
+        "apps/web/src/components/ui/toast.logic.ts"
+      ],
+      "accept": [
+        "stacking and auto-dismiss timing match toast.logic.ts",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-empty",
+      "title": "Empty state",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/empty.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/empty.tsx"
+      ],
+      "accept": [
+        "icon, title, description, action slot",
+        "`story()` shows every variant, light and dark (`--scene ui-gallery` / `ui-gallery-light`)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-chat-header",
+      "title": "Chat header: thread title, project, branch",
+      "tier": "swarm",
+      "deps": [],
+      "region": "ChatHeader",
+      "writes": [
+        "features/chat-header/"
+      ],
+      "reads": [
+        "apps/web/src/components/chat/ChatHeader.tsx",
+        "apps/web/src/components/WorkspaceBreadcrumb.tsx"
+      ],
+      "accept": [
+        "title truncates with fade",
+        "shows the project name and branch from the fixture thread"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-timeline-messages",
+      "title": "Timeline: user and assistant message rows (plain text)",
+      "tier": "swarm",
+      "deps": [],
+      "region": "Timeline",
+      "writes": [
+        "features/timeline-messages/"
+      ],
+      "reads": [
+        "apps/web/src/components/chat/MessagesTimeline.tsx",
+        "apps/web/src/components/chat/TimelineUserMessageRow.tsx",
+        "apps/web/src/components/chat/TimelineAssistantRows.tsx",
+        "apps/web/src/components/chat/TimelineRowParts.tsx"
+      ],
+      "accept": [
+        "virtual_rows; sticks to bottom",
+        "user bubble and assistant row spacing match web"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-timeline-markdown",
+      "title": "Timeline: markdown in assistant messages",
+      "tier": "swarm",
+      "deps": [
+        "F-timeline-messages"
+      ],
+      "region": "Timeline",
+      "writes": [
+        "features/timeline-markdown/"
+      ],
+      "reads": [
+        "apps/web/src/components/ChatMarkdown.tsx",
+        "apps/web/src/components/chat/MarkdownCodeBlock.tsx",
+        "apps/web/src/components/chat/MarkdownTable.tsx"
+      ],
+      "accept": [
+        "headings, lists, inline code, code blocks with highlighting, tables, links",
+        "uses rune-kit's markdown feature"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-timeline-work-log",
+      "title": "Timeline: tool calls and work log groups",
+      "tier": "swarm",
+      "deps": [
+        "F-timeline-messages",
+        "K-001"
+      ],
+      "region": "Timeline",
+      "writes": [
+        "features/timeline-work-log/"
+      ],
+      "reads": [
+        "apps/web/src/components/chat/WorkLog.tsx",
+        "apps/web/src/components/chat/TimelineWorkEntryRow.tsx",
+        "apps/web/src/components/chat/TimelineWorkGroupRows.tsx",
+        "apps/web/src/components/chat/TimelineToolActivityIcon.tsx"
+      ],
+      "accept": [
+        "collapsed 'Used N tools' group expands on press"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-timeline-approval",
+      "title": "Timeline: pending approval row and actions",
+      "tier": "swarm",
+      "deps": [
+        "F-timeline-messages",
+        "UI-dialog",
+        "K-001"
+      ],
+      "region": "Timeline",
+      "writes": [
+        "features/timeline-approval/"
+      ],
+      "reads": [
+        "apps/web/src/components/chat/TimelinePendingApprovalRow.tsx",
+        "apps/web/src/components/chat/ComposerPendingApprovalActions.tsx",
+        "apps/web/src/components/chat/ApprovalText.tsx"
+      ],
+      "accept": [
+        "Approve / Deny push intents"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-composer",
+      "title": "Composer: prompt box, send and stop",
+      "tier": "swarm",
+      "deps": [
+        "UI-textarea"
+      ],
+      "region": "Composer",
+      "writes": [
+        "features/composer/"
+      ],
+      "reads": [
+        "apps/web/src/components/chat/ChatComposer.tsx",
+        "apps/web/src/components/chat/ComposerSurface.tsx",
+        "apps/web/src/components/chat/ComposerPrimaryActions.tsx",
+        "apps/web/src/composerPlaceholder.ts"
+      ],
+      "accept": [
+        "Enter sends, Shift+Enter newline",
+        "Send becomes Stop while the thread runs",
+        "pushes Intent::SendMessage / StopTurn"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-composer-model-picker",
+      "title": "Composer: provider and model picker",
+      "tier": "swarm",
+      "deps": [
+        "F-composer",
+        "UI-menu",
+        "K-001"
+      ],
+      "region": "Composer",
+      "writes": [
+        "features/composer-model-picker/"
+      ],
+      "reads": [
+        "apps/web/src/components/chat/ProviderModelPicker.tsx",
+        "apps/web/src/components/chat/ModelPickerContent.tsx",
+        "apps/web/src/components/chat/ModelListRow.tsx",
+        "apps/web/src/components/chat/ModelPickerSidebar.tsx"
+      ],
+      "accept": [
+        "lists fixture providers and models; filter by typing"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-thread-status",
+      "title": "Thread status indicators (running, needs input, failed)",
+      "tier": "swarm",
+      "deps": [
+        "UI-spinner"
+      ],
+      "region": "Sidebar",
+      "writes": [
+        "features/thread-status/"
+      ],
+      "reads": [
+        "apps/web/src/components/ThreadStatusIndicators.tsx",
+        "apps/web/src/components/chat/ThreadStatusLine.tsx"
+      ],
+      "accept": [
+        "replaces the sidebar's plain status dot with the web indicators"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-sidebar-chrome",
+      "title": "Sidebar chrome: header, new thread, search, settings button",
+      "tier": "swarm",
+      "deps": [],
+      "region": "Sidebar",
+      "writes": [
+        "features/sidebar-chrome/"
+      ],
+      "reads": [
+        "apps/web/src/components/sidebar/SidebarChrome.tsx",
+        "apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx"
+      ],
+      "accept": [
+        "order -10 so it sits above the thread list",
+        "settings button pushes Intent::OpenSettings"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-no-active-thread",
+      "title": "Home: no thread selected / no projects",
+      "tier": "swarm",
+      "deps": [
+        "UI-empty"
+      ],
+      "region": "Timeline",
+      "writes": [
+        "features/no-active-thread/"
+      ],
+      "reads": [
+        "apps/web/src/components/NoActiveThreadState.tsx",
+        "apps/web/src/components/NoProjectsHero.tsx"
+      ],
+      "accept": [
+        "shows only on Route::Home"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-command-palette",
+      "title": "Command palette (⌘K): threads, projects, actions",
+      "tier": "swarm",
+      "deps": [
+        "UI-dialog",
+        "UI-kbd"
+      ],
+      "region": "Overlay",
+      "writes": [
+        "features/command-palette/"
+      ],
+      "reads": [
+        "apps/web/src/components/CommandPalette.tsx",
+        "apps/web/src/components/CommandPaletteContent.tsx",
+        "apps/web/src/components/CommandPaletteResults.tsx",
+        "apps/web/src/components/CommandPalette.logic.ts"
+      ],
+      "accept": [
+        "fuzzy filter matches CommandPalette.logic.ts on the fixture",
+        "Enter on a thread selects it"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-diff-panel",
+      "title": "Right panel: diff of the turn's changes",
+      "tier": "swarm",
+      "deps": [
+        "K-001"
+      ],
+      "region": "RightPanel",
+      "writes": [
+        "features/diff-panel/"
+      ],
+      "reads": [
+        "apps/web/src/components/DiffPanel.tsx",
+        "apps/web/src/components/DiffPanelShell.tsx"
+      ],
+      "accept": [
+        "split and unified views via rune-kit diff"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-settings-shell",
+      "title": "Settings: two-pane layout and section nav",
+      "tier": "swarm",
+      "deps": [],
+      "region": "Overlay",
+      "writes": [
+        "features/settings-shell/"
+      ],
+      "reads": [
+        "apps/web/src/components/settings/SettingsPanels.tsx",
+        "apps/web/src/components/settings/SettingsSidebarNav.tsx",
+        "apps/web/src/components/settings/settingsLayout.tsx",
+        "apps/web/src/components/settings/SettingsGroup.tsx"
+      ],
+      "accept": [
+        "shows on Route::Settings; lists every SettingsPage region in order",
+        "Escape pushes Intent::CloseSettings"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-settings-appearance",
+      "title": "Settings page: Appearance (theme, light/dark/system)",
+      "tier": "swarm",
+      "deps": [
+        "F-settings-shell",
+        "UI-select"
+      ],
+      "region": "SettingsPage",
+      "writes": [
+        "features/settings-appearance/"
+      ],
+      "reads": [
+        "apps/web/src/components/settings/AppearanceSettingsPanel.tsx",
+        "apps/web/src/components/settings/ThemeSettings.tsx"
+      ],
+      "accept": [
+        "switching theme flips AppState::dark live"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-settings-keybindings",
+      "title": "Settings page: Keybindings list",
+      "tier": "swarm",
+      "deps": [
+        "F-settings-shell",
+        "UI-kbd"
+      ],
+      "region": "SettingsPage",
+      "writes": [
+        "features/settings-keybindings/"
+      ],
+      "reads": [
+        "apps/web/src/components/settings/KeybindingsSettings.tsx",
+        "apps/web/src/components/settings/KeybindingsSettings.logic.ts",
+        "apps/web/src/keybindings.ts"
+      ],
+      "accept": [
+        "read-only list of default bindings grouped like web"
+      ]
+    }
+  ]
+}

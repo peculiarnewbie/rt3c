@@ -1,0 +1,43 @@
+use crate::{Intent, Model, Slots, ThreadId};
+
+/// What a feature's `view` returns: an element tree for its region.
+pub type View = rune::El;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Route {
+    /// No thread selected: the empty "start a thread" screen.
+    #[default]
+    Home,
+    Thread(ThreadId),
+    Settings {
+        page: &'static str,
+    },
+    /// Every t3-ui primitive's story, for snapshots (`--scene ui-gallery`).
+    Gallery,
+}
+
+/// The single Rune state type of the app.
+#[derive(Default)]
+pub struct AppState {
+    pub model: Model,
+    pub route: Route,
+    pub dark: bool,
+    pub sidebar_open: bool,
+    pub right_panel_open: bool,
+    pub slots: Slots,
+    /// Intents queued by handlers this frame; the app runtime drains them in `poll`.
+    pub intents: Vec<Intent>,
+}
+
+impl AppState {
+    pub fn send(&mut self, intent: Intent) {
+        self.intents.push(intent);
+    }
+
+    pub fn selected_thread(&self) -> Option<&ThreadId> {
+        match &self.route {
+            Route::Thread(id) => Some(id),
+            _ => None,
+        }
+    }
+}
