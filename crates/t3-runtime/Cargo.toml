@@ -1,0 +1,26 @@
+[package]
+name = "t3-runtime"
+version = "0.0.1"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Connection supervisor and live server-to-Model sync for rt3c (native + wasm)"
+
+[dependencies]
+futures-channel = "0.3"
+futures-util = "0.3"
+serde_json = { workspace = true }
+t3-kernel = { workspace = true }
+t3-wire = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window"] }
+
+[lints]
+workspace = true

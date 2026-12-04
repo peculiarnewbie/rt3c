@@ -2796,6 +2796,7 @@ dependencies = [
  "t3-feature-sidebar-chrome",
  "t3-feature-timeline-messages",
  "t3-kernel",
+ "t3-runtime",
  "t3-ui",
 ]
 
@@ -3600,6 +3601,22 @@ name = "t3-kernel"
 version = "0.0.1"
 dependencies = [
  "rune",
+]
+
+[[package]]
+name = "t3-runtime"
+version = "0.0.1"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "js-sys",
+ "serde_json",
+ "t3-kernel",
+ "t3-wire",
+ "tokio",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
