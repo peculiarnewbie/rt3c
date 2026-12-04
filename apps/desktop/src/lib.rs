@@ -42,6 +42,7 @@ pub fn app() -> App<AppState> {
     t3_kernel::install_registry(features_gen::features());
     App::new(AppSpec {
         scenes: scenes(),
+        setup: Some(intents::setup),
         poll: Some(intents::poll),
         fonts: t3_ui::FONTS,
         families: t3_ui::FAMILIES,

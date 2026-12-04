@@ -5,6 +5,7 @@
 //! - `packages/client-runtime/src/connection/supervisor.ts`
 //! - `packages/client-runtime/src/state/threads.ts`
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -16,7 +17,10 @@ use t3_wire::types::{
     OrchestrationV2ShellStreamItem, OrchestrationV2SubscribeShellInput,
     OrchestrationV2SubscribeThreadInput, OrchestrationV2ThreadStreamItem, ServerConfig,
 };
-use t3_wire::{Auth, ConnectOptions, RpcSession, RpcStream, SessionError, rpc};
+use t3_wire::{
+    Auth, ConnectOptions, RpcSession, RpcStream, SessionError, TokenExchangeOptions,
+    exchange_bootstrap_token, renew_dpop_access_token, rpc,
+};
 
 use crate::commands::intent_to_command;
 use crate::project::{ProjectionMeta, apply_server_config, apply_shell_item, apply_thread_item};
@@ -39,6 +43,10 @@ impl RuntimeConfig {
     }
 }
 
+/// Called from the runtime task whenever a server update is queued, so an idle UI window can
+/// wake and run its `poll` (Rune's `Waker`, from `AppSpec::setup`, has this exact type).
+pub type WakeFn = Arc<dyn Fn() + Send + Sync>;
+
 enum RuntimeCmd {
     SelectThread(Option<ThreadId>),
     SendIntent(Intent),
@@ -57,30 +65,72 @@ enum RuntimeUpdate {
     },
 }
 
+/// Producer side of the update queue: queues an update, then wakes the UI at most once per
+/// drain (`pending` is cleared at the top of [`RuntimeHandle::drain_into`]).
+#[derive(Clone)]
+struct UpdateSink {
+    tx: mpsc::UnboundedSender<RuntimeUpdate>,
+    wake: Option<WakeFn>,
+    pending: Arc<AtomicBool>,
+}
+
+impl UpdateSink {
+    fn send(&self, update: RuntimeUpdate) {
+        if self.tx.unbounded_send(update).is_err() {
+            return;
+        }
+        if let Some(wake) = &self.wake
+            && !self.pending.swap(true, Ordering::SeqCst)
+        {
+            wake();
+        }
+    }
+}
+
 /// Handle held by the UI shell (`apps/desktop/src/intents.rs`) to drive a live server connection.
 pub struct RuntimeHandle {
     cmd_tx: mpsc::UnboundedSender<RuntimeCmd>,
     updates_rx: Mutex<mpsc::UnboundedReceiver<RuntimeUpdate>>,
+    wake_pending: Arc<AtomicBool>,
     phase: Arc<Mutex<ConnectionPhase>>,
     meta: Mutex<ProjectionMeta>,
     selected_thread: Mutex<Option<ThreadId>>,
 }
 
 impl RuntimeHandle {
-    /// Starts the connection supervisor and background sync loop.
+    /// Starts the connection supervisor and background sync loop. Updates are only picked up
+    /// when the UI next calls [`drain_into`](Self::drain_into); use
+    /// [`start_with_wake`](Self::start_with_wake) to also wake an idle window.
     pub fn start(config: RuntimeConfig) -> Self {
+        Self::start_inner(config, None)
+    }
+
+    /// Like [`start`](Self::start), and calls `wake` (from the runtime task) whenever a server
+    /// update is queued and the previous one has been drained, so an idle UI polls right away.
+    pub fn start_with_wake(config: RuntimeConfig, wake: WakeFn) -> Self {
+        Self::start_inner(config, Some(wake))
+    }
+
+    fn start_inner(config: RuntimeConfig, wake: Option<WakeFn>) -> Self {
         let (cmd_tx, cmd_rx) = mpsc::unbounded();
         let (upd_tx, upd_rx) = mpsc::unbounded();
+        let wake_pending = Arc::new(AtomicBool::new(false));
+        let sink = UpdateSink {
+            tx: upd_tx,
+            wake,
+            pending: Arc::clone(&wake_pending),
+        };
         let phase = Arc::new(Mutex::new(ConnectionPhase::Connecting));
         let phase_bg = Arc::clone(&phase);
 
         spawn_runtime_loop(async move {
-            run_supervisor_loop(config, cmd_rx, upd_tx, phase_bg).await;
+            run_supervisor_loop(config, cmd_rx, sink, phase_bg).await;
         });
 
         Self {
             cmd_tx,
             updates_rx: Mutex::new(upd_rx),
+            wake_pending,
             phase,
             meta: Mutex::new(ProjectionMeta::default()),
             selected_thread: Mutex::new(None),
@@ -121,6 +171,8 @@ impl RuntimeHandle {
 
     /// Non-blocking drain called from the UI poll loop. Returns `true` if `model` changed.
     pub fn drain_into(&self, model: &mut Model) -> bool {
+        // Cleared before draining: anything queued after this point wakes the UI again.
+        self.wake_pending.store(false, Ordering::SeqCst);
         let Ok(mut rx) = self.updates_rx.lock() else {
             return false;
         };
@@ -165,7 +217,7 @@ impl RuntimeHandle {
 async fn run_supervisor_loop(
     config: RuntimeConfig,
     mut cmd_rx: mpsc::UnboundedReceiver<RuntimeCmd>,
-    upd_tx: mpsc::UnboundedSender<RuntimeUpdate>,
+    upd_tx: UpdateSink,
     phase_slot: Arc<Mutex<ConnectionPhase>>,
 ) {
     let mut state = State::default();
@@ -175,12 +227,16 @@ async fn run_supervisor_loop(
     let mut shell_stream: Option<RpcStream<rpc::OrchestrationSubscribeShell>> = None;
     let mut thread_stream: Option<(ThreadId, RpcStream<rpc::OrchestrationSubscribeThread>)> = None;
     let mut retry_delay: Option<Duration> = None;
+    // A pairing credential is single-use: after the first `/oauth/token` exchange this holds the
+    // resulting access token so reconnects don't replay the pairing credential.
+    let mut auth = config.auth.clone();
+    let mut connected_once = false;
 
     let set_phase = |phase: ConnectionPhase| {
         if let Ok(mut slot) = phase_slot.lock() {
             *slot = phase;
         }
-        let _ = upd_tx.unbounded_send(RuntimeUpdate::PhaseChanged);
+        upd_tx.send(RuntimeUpdate::PhaseChanged);
     };
 
     // Kick off initial connection immediately.
@@ -193,8 +249,9 @@ async fn run_supervisor_loop(
 
     loop {
         if let Some(generation) = pending_connect.take() {
-            match establish_session(&config).await {
+            match establish_session(&config.base_url, &mut auth, connected_once).await {
                 Ok((session, server_cfg, shell)) => {
+                    connected_once = true;
                     step(
                         &mut state,
                         Event::ConnectSucceeded {
@@ -205,7 +262,7 @@ async fn run_supervisor_loop(
                     set_phase(state.phase());
                     let mut scratch = Model::default();
                     apply_server_config(&mut scratch, &mut meta, &server_cfg);
-                    let _ = upd_tx.unbounded_send(RuntimeUpdate::ServerConfig(Box::new(server_cfg)));
+                    upd_tx.send(RuntimeUpdate::ServerConfig(Box::new(server_cfg)));
                     active_session = Some((generation, session.clone()));
                     shell_stream = Some(shell);
                     if let Some(tid) = selected_thread.clone() {
@@ -351,7 +408,7 @@ async fn run_supervisor_loop(
                 Some(Ok(shell_item)) => {
                     let mut scratch = Model::default();
                     apply_shell_item(&mut scratch, &mut meta, &shell_item);
-                    let _ = upd_tx.unbounded_send(RuntimeUpdate::Shell(Box::new(shell_item)));
+                    upd_tx.send(RuntimeUpdate::Shell(Box::new(shell_item)));
                 }
                 Some(Err(err)) => {
                     if let Some((generation, _)) = &active_session {
@@ -388,7 +445,7 @@ async fn run_supervisor_loop(
                 if let Some((tid, next)) = item {
                     match next {
                         Some(Ok(thread_item)) => {
-                            let _ = upd_tx.unbounded_send(RuntimeUpdate::Thread {
+                            upd_tx.send(RuntimeUpdate::Thread {
                                 thread_id: tid,
                                 item: Box::new(thread_item),
                             });
@@ -413,8 +470,42 @@ async fn run_supervisor_loop(
     }
 }
 
+/// Turns a pairing credential into a reusable access token (once), and best-effort renews a
+/// DPoP access token before a reconnect. Upstream: `packages/client-runtime/src/authorization`.
+async fn resolve_auth(base_url: &str, auth: &mut Auth, reconnect: bool) -> Result<(), SessionError> {
+    match auth {
+        Auth::Bootstrap { credential, dpop } => {
+            let token = exchange_bootstrap_token(
+                base_url,
+                credential,
+                dpop.as_ref(),
+                &TokenExchangeOptions::default(),
+            )
+            .await?;
+            let key = dpop.take();
+            *auth = match key {
+                Some(key) => Auth::DpopAccessToken {
+                    access_token: token.access_token,
+                    key,
+                },
+                None => Auth::Bearer(token.access_token),
+            };
+        }
+        Auth::DpopAccessToken { access_token, key } if reconnect => {
+            // Failure keeps the old token; the connect below reports a 401 if it expired.
+            if let Ok(token) = renew_dpop_access_token(base_url, access_token, key).await {
+                *access_token = token.access_token;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
 async fn establish_session(
-    config: &RuntimeConfig,
+    base_url: &str,
+    auth: &mut Auth,
+    reconnect: bool,
 ) -> Result<
     (
         RpcSession,
@@ -423,11 +514,9 @@ async fn establish_session(
     ),
     SessionError,
 > {
-    let session = RpcSession::connect(ConnectOptions::new(
-        config.base_url.clone(),
-        config.auth.clone(),
-    ))
-    .await?;
+    resolve_auth(base_url, auth, reconnect).await?;
+    let session =
+        RpcSession::connect(ConnectOptions::new(base_url.to_owned(), auth.clone())).await?;
 
     let server_cfg = session
         .call::<rpc::ServerGetConfig>(&Empty {})
