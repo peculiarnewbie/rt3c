@@ -817,7 +817,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-dialog-top",
       "title": "Dialog: top-anchored popup (command dialog), used by the command palette",
       "tier": "swarm",
