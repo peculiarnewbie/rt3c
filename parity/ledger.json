@@ -46,7 +46,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "W-003",
       "title": "Connection supervisor and shell/thread sync into t3_kernel::Model",
       "tier": "strong",
