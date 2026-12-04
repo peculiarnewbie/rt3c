@@ -2,16 +2,18 @@
 //! `CommandPaletteContent.tsx`, `CommandPaletteResults.tsx` and `ui/command.tsx` at
 //! T3 Code 23edd5bf83.
 //!
-//! Geometry: a 576 pt (`max-w-xl`) glass popup, at most 420 pt tall (`max-h-105`). Inside, a
-//! 34 pt search field with 6 pt above and below, the scrolled result list (`max-h` the
-//! remaining 334 pt), and a 40 pt footer. The list holds every row of every group in one
+//! Geometry: a 576 pt (`max-w-xl`) glass popup, top-anchored a quarter of the window down
+//! (`CommandDialogViewport`, via [`DialogPlacement::Top`]), at most 420 pt tall (`max-h-105`).
+//! Because the placement reserves that height, filtering the list never moves the top edge.
+//! Inside, a 34 pt search field with 6 pt above and below, the scrolled result list (`max-h`
+//! the remaining 334 pt), and a 40 pt footer. The list holds every row of every group in one
 //! virtual list; rows are 32 pt tall, or 48 pt with the second (description) line.
 
 use rune::{
     Color, Cx, El, GrowthSpec, Key, ScrollSpec, TextStyle, col, el, icon, row, text, text_input,
 };
 use t3_kernel::{AppState, View};
-use t3_ui::primitives::dialog::{self, DialogOptions};
+use t3_ui::primitives::dialog::{self, DialogOptions, DialogPlacement};
 use t3_ui::primitives::kbd::{KbdVariant, kbd};
 use t3_ui::{Palette, palette, type_scale};
 
@@ -63,6 +65,7 @@ pub fn view(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
     Some(dialog::layer(
         &p,
         &DialogOptions::new("palette", "Command palette")
+            .placement(DialogPlacement::Top)
             .max_width(MAX_WIDTH)
             .max_height(MAX_HEIGHT)
             .show_close_button(false),
