@@ -840,7 +840,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-menu-keys",
       "title": "Menu: split under the line cap and add keyboard tests",
       "tier": "swarm",
