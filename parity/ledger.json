@@ -746,7 +746,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "K-002",
       "title": "Theme: System follows the OS, sidebar shade, settings previews without colour mixing",
       "tier": "strong",
