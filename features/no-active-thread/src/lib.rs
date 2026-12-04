@@ -67,19 +67,19 @@ fn view(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
     Some(if s.model.projects.is_empty() {
         no_projects_hero(&p)
     } else {
-        no_active_thread(&p)
+        no_active_thread(&p, s.sidebar_open)
     })
 }
 
 /// `NoActiveThreadState`: the page header and a default `Empty` asking for a thread.
-fn no_active_thread(p: &Palette) -> El {
+fn no_active_thread(p: &Palette, sidebar_open: bool) -> El {
     col()
         .key("no-active-thread")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
         .fill(p.bg)
-        .child(page_header(p))
+        .child(page_header(p, sidebar_open))
         .child(
             empty(EmptySize::Default)
                 .key("no-active-thread/empty")
@@ -109,13 +109,15 @@ fn no_active_thread(p: &Palette) -> El {
 }
 
 /// `WorkspacePageHeader` with `border-b border-border`: the web build's
-/// `text-sm font-medium` label at `md:text-muted-foreground/60`.
-fn page_header(p: &Palette) -> El {
+/// `text-sm font-medium` label at `md:text-muted-foreground/60`. While the sidebar is closed,
+/// `COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS` insets it to `--workspace-titlebar-content-left`
+/// (12 + 28 + 12) so the floating sidebar toggle has room.
+fn page_header(p: &Palette, sidebar_open: bool) -> El {
     row()
         .key("no-active-thread/page-header")
         .w_full()
         .h(PAGE_HEADER_H)
-        .pl(PAGE_GUTTER)
+        .pl(if sidebar_open { PAGE_GUTTER } else { 52.0 })
         .pr(PAGE_GUTTER)
         .center_y()
         .border_sides([0.0, 0.0, 1.0, 0.0], p.border)

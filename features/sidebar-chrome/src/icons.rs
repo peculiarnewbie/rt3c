@@ -1,7 +1,16 @@
-//! The sidebar chrome's brand mark. Upstream: `apps/web/src/components/T3Wordmark.tsx` at
-//! `UPSTREAM`; its lucide icons come from `t3_ui::icons`.
+//! The sidebar chrome's brand mark and sidebar-toggle glyphs. Upstream:
+//! `apps/web/src/components/T3Wordmark.tsx` and lucide's `panel-left` /
+//! `panel-left-close` (imported by `apps/web/src/components/ui/sidebar.tsx`'s
+//! `SidebarTrigger`) at `UPSTREAM`. The other lucide icons come from `t3_ui::icons`.
 
 use rune::Icon;
+
+/// Lucide `panel-left-close`: the toggle while the sidebar is open.
+pub static PANEL_LEFT_CLOSE: Icon = Icon {
+    name: "panel-left-close",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></g>"#,
+};
 
 /// The T3 wordmark: upstream's `T3Wordmark` path, drawn at its natural 94.39 × 56.96 ratio.
 pub const WORDMARK: Icon = Icon::svg(

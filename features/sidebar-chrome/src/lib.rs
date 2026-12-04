@@ -6,8 +6,10 @@
 //!
 //! Upstream renders the brand header, the scrollable thread list (`SidebarContent`) and the
 //! utility footer as siblings in one flex column. `features/sidebar` owns the list, so this
-//! feature draws the pieces around it: a header at order -10 (brand row plus the search /
-//! projects / new-thread row) and a footer at a high order (the settings and utility icons).
+//! feature draws the pieces around it: a header at order -10 (the sidebar toggle, brand row and
+//! the search / projects / new-thread row) and a footer at a high order (the settings and
+//! utility icons). The open-state toggle lives here; `features/chat-header` draws the same
+//! `SidebarControl` over the main pane when the sidebar is closed.
 //! The footer is pinned to the bottom of the region; its opaque surface hides rows that would
 //! scroll under it, which is what upstream's list viewport does by ending above it.
 //!
@@ -41,6 +43,16 @@ pub const FEATURES: &[Feature] = &[
 
 pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     ("sidebar-chrome-default", |_| {}),
+    // The header's sidebar toggle, left of the brand at the window control inset.
+    ("sidebar-header-default", |_| {}),
+    // Closed: the sidebar (and its header) is gone; the chat header carries the reopen toggle.
+    ("sidebar-header-closed", |s| s.sidebar_open = false),
+    // Closed on Home: the toggle still floats over the no-active-thread page header.
+    ("sidebar-header-closed-home", |s| {
+        s.sidebar_open = false;
+        s.route = t3_kernel::Route::Home;
+    }),
+    ("sidebar-header-light", |s| s.dark = false),
     // No projects: upstream hides the Projects button and disables New thread.
     ("sidebar-chrome-empty", empty),
     // A search in progress: the X button appears beside the field.
