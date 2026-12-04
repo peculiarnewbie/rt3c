@@ -8,34 +8,45 @@ use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::error::SessionError;
-use crate::transport::{HttpTicketResponse, WsConnection, WsInbound, WsOutbound};
+use crate::transport::{HttpResponse, WsConnection, WsInbound, WsOutbound};
 
-pub async fn http_post_ticket(
+pub async fn http_post(
     url: &str,
-    bearer_token: &str,
-) -> Result<HttpTicketResponse, SessionError> {
+    headers: &[(&str, &str)],
+    form_body: Option<&str>,
+) -> Result<HttpResponse, SessionError> {
     let url = url.to_owned();
-    let auth_header = format!("Bearer {bearer_token}");
+    let owned_headers: Vec<(String, String)> = headers
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect();
+    let form_body = form_body.map(str::to_owned);
     tokio::task::spawn_blocking(move || {
         let config = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .timeout_global(Some(Duration::from_secs(15)))
             .build();
         let agent: ureq::Agent = config.into();
-        let mut resp = agent
-            .post(&url)
-            .header("authorization", &auth_header)
-            .send_empty()
-            .map_err(|e| SessionError::Transport(format!("ticket request failed: {e}")))?;
+        let mut req = agent.post(&url);
+        for (k, v) in &owned_headers {
+            req = req.header(k.as_str(), v.as_str());
+        }
+        let mut resp = match form_body {
+            Some(body) => req
+                .header("content-type", "application/x-www-form-urlencoded")
+                .send(body.as_bytes()),
+            None => req.send_empty(),
+        }
+        .map_err(|e| SessionError::Transport(format!("auth HTTP request failed: {e}")))?;
         let status = resp.status().as_u16();
         let body = resp
             .body_mut()
             .read_to_string()
-            .map_err(|e| SessionError::Transport(format!("reading ticket response failed: {e}")))?;
-        Ok(HttpTicketResponse { status, body })
+            .map_err(|e| SessionError::Transport(format!("reading auth response failed: {e}")))?;
+        Ok(HttpResponse { status, body })
     })
     .await
-    .map_err(|e| SessionError::Transport(format!("ticket task failed: {e}")))?
+    .map_err(|e| SessionError::Transport(format!("auth HTTP task failed: {e}")))?
 }
 
 pub async fn connect_ws(url: &str, open_timeout: Duration) -> Result<WsConnection, SessionError> {

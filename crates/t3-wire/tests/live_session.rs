@@ -11,7 +11,10 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::json;
 use t3_wire::framing::split_socket_frame;
 use t3_wire::support::Empty;
-use t3_wire::{Auth, ConnectOptions, FromClient, FromServer, RpcError, RpcSession, SessionError, rpc};
+use t3_wire::{
+    Auth, ConnectOptions, DpopKeyPair, FromClient, FromServer, RpcError, RpcSession, SessionError,
+    TokenExchangeOptions, exchange_bootstrap_token, renew_dpop_access_token, rpc,
+};
 use tokio::net::TcpListener;
 use tokio_tungstenite::tungstenite::Message;
 
@@ -189,4 +192,56 @@ async fn live_local_t3_server_get_config_and_stream() {
     drop(shell);
 
     session.close();
+}
+
+#[tokio::test]
+async fn live_local_t3_server_oauth_token_exchange_and_dpop_ws() {
+    let Ok(base_url) = std::env::var("T3_LIVE_URL") else {
+        return;
+    };
+    let Ok(pairing_cred) = std::env::var("T3_LIVE_PAIRING_CREDENTIAL") else {
+        return;
+    };
+
+    let key = DpopKeyPair::generate().expect("generate P-256 DPoP keypair");
+
+    // 1. Exchange pairing/bootstrap credential at POST /oauth/token with DPoP proof.
+    let token = exchange_bootstrap_token(
+        &base_url,
+        &pairing_cred,
+        Some(&key),
+        &TokenExchangeOptions {
+            client_label: Some("rt3c-dpop-test".into()),
+            ..TokenExchangeOptions::default()
+        },
+    )
+    .await
+    .expect("POST /oauth/token DPoP exchange");
+    assert_eq!(token.token_type, "DPoP");
+    assert!(!token.access_token.is_empty());
+
+    // 2. Connect WebSocket using DPoP-bound access token -> DPoP wsTicket -> GET /ws?dpop=...
+    let session = RpcSession::connect(ConnectOptions::new(
+        base_url.clone(),
+        Auth::DpopAccessToken {
+            access_token: token.access_token.clone(),
+            key: key.clone(),
+        },
+    ))
+    .await
+    .expect("connect with DPoP-bound access token");
+
+    let config = session
+        .call::<rpc::ServerGetConfig>(&Empty {})
+        .await
+        .expect("server.getConfig over DPoP WS");
+    assert_eq!(config.environment.orchestration_protocol_version, Some(2));
+    session.close();
+
+    // 3. Renew the DPoP-bound access token in place.
+    let renewed = renew_dpop_access_token(&base_url, &token.access_token, &key)
+        .await
+        .expect("renew DPoP access token");
+    assert_eq!(renewed.token_type, "DPoP");
+    assert!(!renewed.access_token.is_empty());
 }

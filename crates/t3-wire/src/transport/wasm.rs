@@ -13,7 +13,7 @@ use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{CloseEvent, ErrorEvent, Headers, MessageEvent, Request, RequestCredentials, RequestInit, Response, WebSocket};
 
 use crate::error::SessionError;
-use crate::transport::{HttpTicketResponse, WsConnection, WsInbound, WsOutbound};
+use crate::transport::{HttpResponse, WsConnection, WsInbound, WsOutbound};
 
 fn window() -> Result<web_sys::Window, SessionError> {
     web_sys::window().ok_or_else(|| SessionError::Transport("browser window unavailable".into()))
@@ -23,20 +23,29 @@ fn js_err(err: JsValue) -> String {
     err.as_string().unwrap_or_else(|| format!("{err:?}"))
 }
 
-pub async fn http_post_ticket(
+pub async fn http_post(
     url: &str,
-    bearer_token: &str,
-) -> Result<HttpTicketResponse, SessionError> {
+    headers: &[(&str, &str)],
+    form_body: Option<&str>,
+) -> Result<HttpResponse, SessionError> {
     let win = window()?;
     let init = RequestInit::new();
     init.set_method("POST");
     init.set_credentials(RequestCredentials::Include);
 
-    let headers = Headers::new().map_err(|e| SessionError::Transport(js_err(e)))?;
-    headers
-        .set("authorization", &format!("Bearer {bearer_token}"))
-        .map_err(|e| SessionError::Transport(js_err(e)))?;
-    init.set_headers(&headers);
+    let js_headers = Headers::new().map_err(|e| SessionError::Transport(js_err(e)))?;
+    for (k, v) in headers {
+        js_headers
+            .set(k, v)
+            .map_err(|e| SessionError::Transport(js_err(e)))?;
+    }
+    if let Some(body) = form_body {
+        js_headers
+            .set("content-type", "application/x-www-form-urlencoded")
+            .map_err(|e| SessionError::Transport(js_err(e)))?;
+        init.set_body(&JsValue::from_str(body));
+    }
+    init.set_headers(&js_headers);
 
     let request = Request::new_with_str_and_init(url, &init)
         .map_err(|e| SessionError::Transport(js_err(e)))?;
@@ -54,7 +63,7 @@ pub async fn http_post_ticket(
         .await
         .map_err(|e| SessionError::Transport(js_err(e)))?;
     let body = text_val.as_string().unwrap_or_default();
-    Ok(HttpTicketResponse { status, body })
+    Ok(HttpResponse { status, body })
 }
 
 pub async fn connect_ws(url: &str, open_timeout: Duration) -> Result<WsConnection, SessionError> {

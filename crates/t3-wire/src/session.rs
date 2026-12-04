@@ -14,7 +14,10 @@ use futures_channel::{mpsc, oneshot};
 use futures_util::{FutureExt, StreamExt, select_biased};
 use serde_json::Value;
 
-use crate::auth::{Auth, build_ws_url, mint_ws_ticket};
+use crate::auth::{
+    Auth, TokenExchangeOptions, build_ws_url_with_dpop, exchange_bootstrap_token,
+    mint_dpop_ws_ticket, mint_ws_ticket, normalize_http_base_url,
+};
 use crate::envelope::{Exit, RequestId};
 use crate::error::{RpcError, SessionError};
 use crate::protocol::{
@@ -114,14 +117,59 @@ pub struct RpcSession {
 }
 
 impl RpcSession {
-    /// Mints a `wsTicket` if `auth` is [`Auth::Bearer`], opens `/ws`, and starts the session loop.
+    /// Resolves auth (minting a Bearer or DPoP `wsTicket` and exchanging `/oauth/token` when
+    /// needed), opens `/ws`, and starts the session loop.
     pub async fn connect(options: ConnectOptions) -> Result<Self, SessionError> {
-        let ticket = match &options.auth {
-            Auth::Bearer(token) => Some(mint_ws_ticket(&options.base_url, token).await?.ticket),
-            Auth::Ticket(ticket) => Some(ticket.clone()),
-            Auth::None => None,
+        let (ticket, dpop_proof) = match &options.auth {
+            Auth::Bearer(token) => (
+                Some(mint_ws_ticket(&options.base_url, token).await?.ticket),
+                None,
+            ),
+            Auth::DpopAccessToken { access_token, key } => {
+                let ticket = mint_dpop_ws_ticket(&options.base_url, access_token, key)
+                    .await?
+                    .ticket;
+                let ws_htu = format!("{}/ws", normalize_http_base_url(&options.base_url)?);
+                let proof = key.sign_proof("GET", &ws_htu, Some(&ticket))?;
+                (Some(ticket), Some(proof))
+            }
+            Auth::Bootstrap { credential, dpop } => {
+                let exchanged = exchange_bootstrap_token(
+                    &options.base_url,
+                    credential,
+                    dpop.as_ref(),
+                    &TokenExchangeOptions::default(),
+                )
+                .await?;
+                match dpop {
+                    Some(key) => {
+                        let ticket =
+                            mint_dpop_ws_ticket(&options.base_url, &exchanged.access_token, key)
+                                .await?
+                                .ticket;
+                        let ws_htu = format!("{}/ws", normalize_http_base_url(&options.base_url)?);
+                        let proof = key.sign_proof("GET", &ws_htu, Some(&ticket))?;
+                        (Some(ticket), Some(proof))
+                    }
+                    None => (
+                        Some(
+                            mint_ws_ticket(&options.base_url, &exchanged.access_token)
+                                .await?
+                                .ticket,
+                        ),
+                        None,
+                    ),
+                }
+            }
+            Auth::Ticket(ticket) => (Some(ticket.clone()), None),
+            Auth::None => (None, None),
         };
-        let ws_url = build_ws_url(&options.base_url, ticket.as_deref(), options.frame_parts)?;
+        let ws_url = build_ws_url_with_dpop(
+            &options.base_url,
+            ticket.as_deref(),
+            dpop_proof.as_deref(),
+            options.frame_parts,
+        )?;
         let ws = transport::connect_ws(&ws_url, options.open_timeout).await?;
 
         let (cmd_tx, cmd_rx) = mpsc::unbounded();
