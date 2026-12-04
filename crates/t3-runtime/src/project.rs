@@ -4,20 +4,31 @@
 //! - `packages/client-runtime/src/state/threads.ts`
 //! - `apps/web/src/components/Sidebar.logic.ts` (`resolveSidebarThreadStatus`)
 //! - `apps/web/src/providerInstances.ts`
+//!
+//! The selected thread's detail (messages, work log, approvals, turn diffs) is in [`thread`].
 
 use std::collections::HashMap;
 
 use t3_kernel::{
-    Message, MessageRole, Model, ModelSelection, Project, ProjectId, ProviderInstance,
-    ProviderInstanceId, ProviderModel, ProviderStatus, Thread, ThreadId, ThreadStatus,
+    Model, ModelSelection, Project, ProjectId, ProviderInstance, ProviderInstanceId, ProviderModel,
+    ProviderStatus, Thread, ThreadId, ThreadStatus,
 };
 use t3_wire::types::{
-    OrchestrationProjectShell, OrchestrationV2ConversationMessage,
-    OrchestrationV2ConversationMessageRole, OrchestrationV2ShellStreamItem,
-    OrchestrationV2ShellThreadStatus, OrchestrationV2ThreadProjection, OrchestrationV2ThreadShell,
-    OrchestrationV2ThreadShellSettledOverride, OrchestrationV2ThreadStreamItem, ServerConfig,
+    OrchestrationProjectShell, OrchestrationV2ShellStreamItem, OrchestrationV2ShellThreadStatus,
+    OrchestrationV2ThreadShell, OrchestrationV2ThreadShellSettledOverride, ServerConfig,
     ServerProviderState,
 };
+
+mod checkpoints;
+mod json;
+mod requests;
+mod thread;
+#[cfg(test)]
+mod thread_tests;
+mod tool;
+mod work;
+
+pub use thread::apply_thread_item;
 
 /// Metadata extracted from `ServerConfig` and shell items that the runtime needs alongside `Model`.
 #[derive(Clone, Debug, Default)]
@@ -70,7 +81,8 @@ pub fn apply_server_config(model: &mut Model, meta: &mut ProjectionMeta, config:
             let ready = p.enabled
                 && matches!(status, ProviderStatus::Ready | ProviderStatus::Warning)
                 && !p.models.is_empty();
-            let show_instance_badge = driver_counts.get(p.driver.as_str()).copied().unwrap_or(0) > 1;
+            let show_instance_badge =
+                driver_counts.get(p.driver.as_str()).copied().unwrap_or(0) > 1;
             let models = p
                 .models
                 .iter()
@@ -129,7 +141,12 @@ pub fn apply_shell_item(
                     }
                 }
             } else {
-                model.projects = snap.snapshot.projects.iter().map(project_from_shell).collect();
+                model.projects = snap
+                    .snapshot
+                    .projects
+                    .iter()
+                    .map(project_from_shell)
+                    .collect();
                 meta.active_runs.clear();
                 model.threads = snap
                     .snapshot
@@ -170,82 +187,6 @@ pub fn apply_shell_item(
         }
         OrchestrationV2ShellStreamItem::Synchronized(_)
         | OrchestrationV2ShellStreamItem::SnapshotRequired(_) => {}
-    }
-}
-
-/// Applies one `OrchestrationV2ThreadStreamItem` for the currently selected thread into `model`.
-pub fn apply_thread_item(model: &mut Model, item: &OrchestrationV2ThreadStreamItem) {
-    match item {
-        OrchestrationV2ThreadStreamItem::Snapshot(snap) => {
-            apply_thread_projection(model, &snap.projection);
-        }
-        OrchestrationV2ThreadStreamItem::Event(ev) => {
-            // Live events: extract message updates directly from serialized payload when present.
-            if let Ok(val) = serde_json::to_value(&ev.event) {
-                apply_domain_event_json(model, &val);
-            }
-        }
-        OrchestrationV2ThreadStreamItem::Event2(ev) => {
-            if let Some(payload) = &ev.event.payload {
-                let wrapped = serde_json::json!({
-                    "type": ev.event.r#type,
-                    "payload": payload,
-                });
-                apply_domain_event_json(model, &wrapped);
-            }
-        }
-        OrchestrationV2ThreadStreamItem::Synchronized(_) => {}
-    }
-}
-
-fn apply_thread_projection(model: &mut Model, proj: &OrchestrationV2ThreadProjection) {
-    model.messages = proj
-        .messages
-        .iter()
-        .filter_map(message_from_wire)
-        .collect();
-    // Clear stale fixture work_log / approvals / turn_diffs when a live thread snapshot arrives.
-    model.work_log.clear();
-    model.approvals.clear();
-    model.turn_diffs.clear();
-}
-
-fn apply_domain_event_json(model: &mut Model, val: &serde_json::Value) {
-    let Some(kind) = val.get("type").and_then(|v| v.as_str()) else {
-        return;
-    };
-    let payload = val.get("payload").unwrap_or(val);
-    match kind {
-        "message.created" | "message.updated" | "message.upsert" => {
-            let msg_val = payload.get("message").unwrap_or(payload);
-            if let Ok(wire_msg) =
-                serde_json::from_value::<OrchestrationV2ConversationMessage>(msg_val.clone())
-                && let Some(msg) = message_from_wire(&wire_msg)
-            {
-                if let Some(existing) = model.messages.iter_mut().find(|m| m.id == msg.id) {
-                    *existing = msg;
-                } else {
-                    model.messages.push(msg);
-                }
-            }
-        }
-        "message.delta" | "message.text.delta" => {
-            if let (Some(id), Some(delta)) = (
-                payload.get("messageId").and_then(|v| v.as_str()),
-                payload.get("delta").and_then(|v| v.as_str()),
-            ) {
-                if let Some(existing) = model.messages.iter_mut().find(|m| m.id == id) {
-                    existing.text.push_str(delta);
-                } else {
-                    model.messages.push(Message {
-                        id: id.to_owned(),
-                        role: MessageRole::Assistant,
-                        text: delta.to_owned(),
-                    });
-                }
-            }
-        }
-        _ => {}
     }
 }
 
@@ -352,19 +293,6 @@ fn resolve_thread_status(t: &OrchestrationV2ThreadShell) -> ThreadStatus {
         | OrchestrationV2ShellThreadStatus::Cancelled
         | OrchestrationV2ShellThreadStatus::RolledBack => ThreadStatus::Idle,
     }
-}
-
-fn message_from_wire(m: &OrchestrationV2ConversationMessage) -> Option<Message> {
-    let role = match m.role {
-        OrchestrationV2ConversationMessageRole::User => MessageRole::User,
-        OrchestrationV2ConversationMessageRole::Assistant => MessageRole::Assistant,
-        OrchestrationV2ConversationMessageRole::System => return None,
-    };
-    Some(Message {
-        id: m.id.clone(),
-        role,
-        text: m.text.clone(),
-    })
 }
 
 /// Parses an ISO-8601 UTC timestamp (`YYYY-MM-DDTHH:MM:SS[.sss]Z`) into Unix milliseconds.
