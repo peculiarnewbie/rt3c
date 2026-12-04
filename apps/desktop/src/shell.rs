@@ -7,6 +7,7 @@ use t3_ui::primitives;
 use t3_ui::{palette, type_scale};
 
 pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
+    crate::intents::observe_system_dark(s, cx.system_dark());
     let p = palette(s.dark);
     if s.route == t3_kernel::Route::Gallery {
         return gallery(s);

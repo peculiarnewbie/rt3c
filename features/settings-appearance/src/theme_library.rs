@@ -85,12 +85,12 @@ fn mode_tile(s: &AppState, p: &Palette, mode: ThemeMode, id: &str, label: &str) 
     let border_color = if active {
         p.primary
     } else {
-        t3_ui::palette::over(p.bg, p.border, 0.7)
+        p.border_70
     };
     let fill = if active {
-        t3_ui::palette::over(p.bg, p.accent, 0.3)
+        p.accent_30
     } else {
-        t3_ui::palette::over(p.bg, p.card, 0.6)
+        p.card_60
     };
     let accessible = match mode {
         ThemeMode::System => "Follow the system appearance",
@@ -132,7 +132,7 @@ fn mode_tile(s: &AppState, p: &Palette, mode: ThemeMode, id: &str, label: &str) 
         // `hover:bg-accent/10`; the picked tile keeps its accent fill.
         tile = tile
             .hover_group()
-            .hover_fill(t3_ui::palette::over(p.bg, p.accent, 0.1));
+            .hover_fill(p.accent_10);
     }
     tile.on_press(move |s: &mut AppState| s.send(Intent::SetTheme(mode)))
 }
@@ -204,8 +204,8 @@ fn theme_card(p: &Palette, theme: &ThemeSwatch) -> El {
         .w_full()
         .radius(12.0)
         .clip_rounded(12.0)
-        .fill(t3_ui::palette::over(p.bg, p.card, 0.6))
-        .border(1.0, t3_ui::palette::over(p.bg, p.border, 0.7))
+        .fill(p.card_60)
+        .border(1.0, p.border_70)
         .border_layout()
         .child(circles)
         .child(
