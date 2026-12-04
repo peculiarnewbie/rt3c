@@ -744,6 +744,119 @@
       "accept": [
         "read-only list of default bindings grouped like web"
       ]
+    },
+    {
+      "status": "todo",
+      "id": "K-002",
+      "title": "Theme: System follows the OS, sidebar shade, settings previews without colour mixing",
+      "tier": "strong",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/",
+        "apps/desktop/src/lib.rs",
+        "apps/desktop/src/shell.rs",
+        "apps/desktop/src/intents.rs",
+        "crates/t3-kernel/src/state.rs",
+        "features/settings-appearance/"
+      ],
+      "reads": [
+        "apps/web/src/index.css",
+        "apps/web/src/hooks/useTheme.ts",
+        "apps/web/src/components/settings/ThemeSettings.tsx"
+      ],
+      "accept": [
+        "see parity/cards/K-002.md"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "K-003",
+      "title": "Shell: bind upstream default keybindings that rt3c has commands for",
+      "tier": "strong",
+      "deps": [],
+      "writes": [
+        "apps/desktop/src/keybindings.rs",
+        "apps/desktop/src/keybindings/",
+        "apps/desktop/src/lib.rs",
+        "apps/desktop/src/intents.rs",
+        "crates/t3-kernel/src/intent.rs",
+        "crates/t3-kernel/src/state.rs",
+        "features/composer/",
+        "features/command-palette/"
+      ],
+      "reads": [
+        "packages/shared/src/keybindings.ts",
+        "apps/web/src/keybindings.ts"
+      ],
+      "accept": [
+        "see parity/cards/K-003.md"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "F-sidebar-header",
+      "title": "Sidebar header: sidebar toggle button and list offset",
+      "tier": "swarm",
+      "deps": [],
+      "region": "Sidebar",
+      "writes": [
+        "features/sidebar-chrome/",
+        "features/sidebar/",
+        "features/chat-header/"
+      ],
+      "reads": [
+        "apps/web/src/components/sidebar/SidebarChrome.tsx",
+        "apps/web/src/components/ui/sidebar.tsx",
+        "apps/web/src/components/chat/ChatHeader.tsx"
+      ],
+      "accept": [
+        "extends features/sidebar-chrome (no new feature folder): the header shows the SidebarTrigger (panel-left icon, ghost button) left of the brand exactly as /home/bolt/git/rt3c/parity/out/sidebar/web.png, and pressing it pushes Intent::ToggleSidebar",
+        "while the sidebar is closed (s.sidebar_open false) a trigger to reopen it shows where upstream puts it (the chat header area), so the user is never stuck",
+        "the thread list starts at the same y as web (today rune draws it about 8 px lower; compare /home/bolt/git/rt3c/parity/out/sidebar/web.png with rune.png there)",
+        "the blue starfield band in web.png is upstream's dev/nightly-build backdrop (SidebarStageBackdrop.tsx): out of scope, a release build has none"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-dialog-top",
+      "title": "Dialog: top-anchored popup (command dialog), used by the command palette",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/dialog.rs",
+        "crates/t3-ui/src/primitives/dialog/",
+        "features/command-palette/"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/command.tsx",
+        "apps/web/src/components/ui/dialog.tsx",
+        "apps/web/src/components/ui/dialog-styles.ts",
+        "apps/web/src/components/CommandPalette.tsx"
+      ],
+      "accept": [
+        "dialog.rs is 794 lines: first split it into crates/t3-ui/src/primitives/dialog/ (mod.rs plus parts) with no behaviour change",
+        "add the placement upstream's CommandDialogPopup uses (anchored near the top of the viewport, not vertically centred) as an option on the dialog primitive, with a story in the gallery",
+        "features/command-palette opens with that placement, so its top edge stays put while results filter (check --scene command-palette-default against a filtered scene: the popup's top y must match)"
+      ]
+    },
+    {
+      "status": "todo",
+      "id": "UI-menu-keys",
+      "title": "Menu: split under the line cap and add keyboard tests",
+      "tier": "swarm",
+      "deps": [],
+      "writes": [
+        "crates/t3-ui/src/primitives/menu.rs",
+        "crates/t3-ui/src/primitives/menu/"
+      ],
+      "reads": [
+        "apps/web/src/components/ui/menu.tsx"
+      ],
+      "accept": [
+        "menu.rs is 789 lines and its keyboard test was dropped to fit: split it into crates/t3-ui/src/primitives/menu/ (mod.rs plus parts) with no behaviour change",
+        "#[test]s for the menu state machine: ArrowDown/ArrowUp move the highlight and skip disabled items and separators (wrapping as upstream does), Enter activates the highlighted item, Escape closes",
+        "gallery snapshots identical before and after the split (--scene ui-gallery and ui-gallery-light)"
+      ]
     }
   ]
 }
