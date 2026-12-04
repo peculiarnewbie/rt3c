@@ -57,6 +57,16 @@ try {
       timezoneId: "UTC",
     });
     await context.clock.setFixedTime(new Date(fixture.now));
+    // The page's clock is pinned to the fixture's `now`; the server's runs on real time. Work
+    // timers (Working 2m) read the server's clock from `serverTime` in its config and probe
+    // replies (client-runtime clock.ts), which would add the year or more between the two. The
+    // field is optional (older servers omit it), so drop it: the page then times work on its own
+    // clock, as it does for such a server.
+    await context.routeWebSocket(/.*/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => server.send(m));
+      server.onMessage((m) => ws.send(typeof m === "string" ? withoutServerTime(m) : m));
+    });
     // The sidebar warns when the machine is under load, which says more about whatever else the
     // capturing machine runs than about the app. Hide it the way its own "hide" button does.
     await context.addInitScript(
@@ -96,6 +106,12 @@ try {
 } finally {
   await browser?.close();
   if (started && !keep) stop(stack);
+}
+
+/** A JSON frame without its `serverTime` fields. */
+function withoutServerTime(frame) {
+  if (!frame.includes('"serverTime"')) return frame;
+  return frame.replace(/,"serverTime":"[^"]*"/g, "").replace(/"serverTime":"[^"]*",?/g, "");
 }
 
 /** Waits until the page has drawn the case's content and stopped changing. */

@@ -19,7 +19,7 @@ says how much differs, not why.
 `capture.mjs` starts its own upstream dev stack (server + Vite) in a fresh temp home
 (`$TMPDIR/rt3c-parity-<uid>/home`, never `~/.t3`), signs a headless Chromium in, opens each case
 at 1280x800 with the clock fixed to the fixture's `now`, screenshots it, and stops everything it
-started. The first run seeds the home (five replayed turns, a few minutes) and caches it, so later
+started. The first run seeds the home (a replayed turn per thread, a few minutes) and caches it, so later
 runs only start the stack. `--keep` leaves the stack up for the next run to reuse;
 `--stop` stops it. Run captures under the build lock above: the stack and Chromium need a lot of
 memory.
@@ -42,16 +42,41 @@ The seeded data is `fixture.json`, which mirrors `t3_kernel::fixture::sample_mod
 ## How the web app is seeded, and where it can't match
 
 Projects are added and threads started through upstream's own CLI, with the free `Replay (dev)`
-provider playing each turn. Then, with the server stopped, the projection rows (what clients read)
-are edited: each thread's timestamps are moved so its last activity is `minsAgo` before `now`, and
-the replayed reply is swapped for the fixture's text. The event log is left alone.
+provider playing each turn (`lib/seed.mjs`). Then, with the server stopped, the projection rows
+(what clients read) are edited: each thread's timestamps are moved so its last activity is
+`minsAgo` before `now`, the replayed reply is swapped for the fixture's text, and its last visit
+(`unseen`), pin, snooze or settle (`section`) is written. The event log is left alone. The seeding
+turns off upstream's 7-day auto-settle, since its clock is far past the fixture's `now`.
+
+Each thread's `status` comes from how its turn really ends. While seeding, devReplay starts its
+agent through `lib/replay-proxy.mjs`, which passes everything through to upstream's replay agent
+but can change how a turn ends:
+
+| `status` | Turn | What the server holds | Sidebar |
+| --- | --- | --- | --- |
+| `idle` | plays as recorded | a completed run | Done if `unseen`, else nothing |
+| `failed` | the prompt is answered with an error | a failed run and its error item | Failed (`unseen`) |
+| `needs-input` | the `question` replay asks the user | a running run, a pending `user_input` request | Input |
+| `running` | plays, but its end is withheld | a running run | Working |
+
+A server that stops or starts ends every turn still in flight (`ProviderRuntimeRecoveryService`
+terminalizes runs and closes open requests), so the last two can't survive into the cached home
+as they are. Their rows are snapshotted while the seeding server holds them, rewritten like the
+rest, and written back on the capture server right after its startup recovery logs
+`V2 orchestration recovery completed`, before any client connects; the rig then checks the server
+left them alone. Nothing but a client acts on those turns afterwards.
+
+The capture page's clock is pinned to `now`, while the server's runs on real time. Upstream times
+work (`Working 2m`) on the server's clock, learnt from `serverTime` in its config and probe
+replies; `capture.mjs` drops that optional field from the server's frames, so the page times work
+on its own clock as it does for a server that doesn't report one.
 
 Known gaps:
 
-- **Thread status.** Every replayed turn finishes, so web threads read Done (or ready) where the
-  fixture has Working, Input or Failed. Sections do match: the seeding turns off upstream's 7-day
-  auto-settle (its clock is far past the fixture's `now`) and writes each thread's pin, snooze or
-  settle from the `section` field in `fixture.json`.
+- **Provider.** Every thread runs on `Replay (dev)`: the web rows show its icon and the composer
+  says "Multi turn" where the fixture has Codex, Claude and their models.
+- **Answering live threads.** The restored Working and Input threads have no agent behind them:
+  stopping, answering or sending to them on the capture server fails. Captures only look.
 - **Who wrote the first message.** Threads started from the CLI count as agent-started, so the
   web shows the user's message as a collapsed "Agent" chip rather than a user bubble.
 - **Branch and path.** Threads run in the project folder on `main`, not on the fixture's
