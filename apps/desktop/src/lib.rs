@@ -12,14 +12,19 @@ pub(crate) fn features() -> &'static [Feature] {
     t3_kernel::registry()
 }
 
+/// The start state. The theme is upstream's default for a new user, `"system"`; `dark` is the
+/// palette until the first view reports the OS appearance (see `intents::SystemTheme`).
 fn init() -> AppState {
-    AppState {
+    let mut s = AppState {
         model: t3_kernel::fixture::sample_model(),
         route: t3_kernel::Route::Thread(t3_kernel::ThreadId("t-1".into())),
+        theme: t3_kernel::ThemeMode::System,
         dark: true,
         sidebar_open: true,
         ..AppState::default()
-    }
+    };
+    intents::init_theme(&mut s);
+    s
 }
 
 /// Scenes for `--snap --scene <name>`: the shell's own, then every feature's.
