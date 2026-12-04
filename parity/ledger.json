@@ -857,6 +857,29 @@
         "#[test]s for the menu state machine: ArrowDown/ArrowUp move the highlight and skip disabled items and separators (wrapping as upstream does), Enter activates the highlighted item, Escape closes",
         "gallery snapshots identical before and after the split (--scene ui-gallery and ui-gallery-light)"
       ]
+    },
+    {
+      "status": "doing",
+      "id": "UI-001",
+      "title": "Parity: seed upstream threads as Working, Input and Failed like the fixture",
+      "tier": "strong",
+      "deps": [],
+      "writes": [
+        "parity/lib/",
+        "parity/capture.mjs",
+        "parity/cases.mjs",
+        "parity/fixture.json",
+        "parity/README.md",
+        "crates/t3-kernel/src/fixture.rs"
+      ],
+      "reads": [
+        "apps/web/src/components/DevReplayHost.tsx",
+        "packages/client-runtime/src/state/threads.ts",
+        "apps/web/src/components/Sidebar.logic.ts"
+      ],
+      "accept": [
+        "see parity/cards/UI-001.md"
+      ]
     }
   ]
 }

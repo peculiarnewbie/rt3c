@@ -139,6 +139,10 @@ const cards = [
     accept: ["menu.rs is 789 lines and its keyboard test was dropped to fit: split it into crates/t3-ui/src/primitives/menu/ (mod.rs plus parts) with no behaviour change",
      "#[test]s for the menu state machine: ArrowDown/ArrowUp move the highlight and skip disabled items and separators (wrapping as upstream does), Enter activates the highlighted item, Escape closes",
      "gallery snapshots identical before and after the split (--scene ui-gallery and ui-gallery-light)"] },
+  { id: "UI-001", title: "Parity: seed upstream threads as Working, Input and Failed like the fixture", tier: "strong", deps: [],
+    writes: ["parity/lib/", "parity/capture.mjs", "parity/cases.mjs", "parity/fixture.json", "parity/README.md", "crates/t3-kernel/src/fixture.rs"],
+    reads: ["apps/web/src/components/DevReplayHost.tsx", "packages/client-runtime/src/state/threads.ts", W + "Sidebar.logic.ts"],
+    accept: ["see parity/cards/UI-001.md"] },
 ];
 
 const path = join(here, "ledger.json");
