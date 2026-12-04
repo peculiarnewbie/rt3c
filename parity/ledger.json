@@ -746,7 +746,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "K-002",
       "title": "Theme: System follows the OS, sidebar shade, settings previews without colour mixing",
       "tier": "strong",
@@ -769,7 +769,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "K-003",
       "title": "Shell: bind upstream default keybindings that rt3c has commands for",
       "tier": "strong",
@@ -793,7 +793,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-sidebar-header",
       "title": "Sidebar header: sidebar toggle button and list offset",
       "tier": "swarm",
@@ -817,7 +817,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-dialog-top",
       "title": "Dialog: top-anchored popup (command dialog), used by the command palette",
       "tier": "swarm",
@@ -840,7 +840,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "UI-menu-keys",
       "title": "Menu: split under the line cap and add keyboard tests",
       "tier": "swarm",
