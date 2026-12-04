@@ -1,20 +1,26 @@
-//! The sidebar header: the T3 Code brand above the search / projects / new-thread row.
-//! Upstream:
+//! The sidebar header: the sidebar toggle and T3 Code brand above the search / projects /
+//! new-thread row. Upstream:
 //! `apps/web/src/components/sidebar/SidebarChrome.tsx` (`SidebarChromeHeader`),
-//! `apps/web/src/components/sidebar/SidebarThreadHeader.tsx` and
-//! `apps/web/src/components/T3Wordmark.tsx` at `UPSTREAM`.
+//! `apps/web/src/components/sidebar/SidebarThreadHeader.tsx`,
+//! `apps/web/src/components/T3Wordmark.tsx` and `apps/web/src/components/ui/sidebar.tsx`
+//! (`SidebarTrigger`) at `UPSTREAM`.
 //!
 //! Geometry: the brand row is the workspace topbar height (52 pt); the row below sits in the
 //! sidebar's 8 pt content inset, is 32 pt tall, and adds 8 pt below before the list starts
 //! (100 pt total). The brand starts at 52 pt, clear of the titlebar controls upstream reserves
 //! space for. The search box and its two icon buttons match `SidebarThreadHeader`.
+//!
+//! Desktop upstream draws the toggle in a fixed `SidebarControl` layering over the sidebar's
+//! top-left, outside this header; at the same coordinates (`--workspace-controls-left` 12 plus
+//! `ml-px`) it is drawn here instead. When the sidebar closes, `features/chat-header` draws the
+//! same control over the main pane.
 
 use rune::{Cx, El, Key, col, icon, row, text, text_input};
 use t3_kernel::{AppState, Intent, View};
 use t3_ui::{Palette, palette, type_scale};
 
 use crate::ChromeState;
-use crate::icons::WORDMARK;
+use crate::icons::{PANEL_LEFT_CLOSE, WORDMARK};
 use t3_ui::icons;
 
 pub(super) fn view(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
@@ -29,18 +35,23 @@ pub(super) fn view(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
     )
 }
 
-/// `SidebarChromeHeader`: the brand link on the workspace topbar row. Upstream's history
-/// buttons only exist in Electron, and the stage backdrop/pill only when an environment is
-/// identified, so neither is drawn here.
+/// `SidebarChromeHeader`: the sidebar toggle and brand link on the workspace topbar row.
+/// Upstream's history buttons only exist in Electron, and the stage backdrop/pill only when an
+/// environment is identified, so neither is drawn here.
+///
+/// The trigger sits at the window's control inset (`--workspace-controls-left` 12 plus the
+/// control's `ml-px`) and the brand at `--workspace-titlebar-content-left` (12 + 28 + 12), so
+/// the 11 pt between them is the titlebar control gap minus the brand's own leading space.
 fn brand_row(p: &Palette) -> El {
     row()
         .key("sidebar-chrome/brand-row")
         .w_full()
         .h(52.0)
-        // `--workspace-titlebar-content-left` at the default titlebar control size: 12 + 28 + 12.
-        .pl(52.0)
+        .pl(13.0)
         .pr(12.0)
+        .gap(11.0)
         .center_y()
+        .child(sidebar_trigger(p))
         .child(
             row()
                 .key("sidebar-chrome/brand")
@@ -63,6 +74,33 @@ fn brand_row(p: &Palette) -> El {
                         .font(type_scale::SM_MEDIUM_TIGHT)
                         .color(p.sidebar_muted_fg),
                 ),
+        )
+}
+
+/// `SidebarTrigger` at default settings: `size-[var(--workspace-titlebar-control-size)]` (28 pt),
+/// `variant="ghost"`, a 16 pt icon in `--contrast-muted-foreground`, an accent hover and
+/// `aria-pressed` true while the sidebar shows. Pressing it toggles the sidebar.
+fn sidebar_trigger(p: &Palette) -> El {
+    row()
+        .key("sidebar-chrome/sidebar-trigger")
+        .role("button")
+        .label("Toggle main sidebar")
+        .help("Toggle main sidebar")
+        // `aria-pressed={isOpen}`; this control only draws while the sidebar is open.
+        .checked(true)
+        .focusable(true)
+        .size(28.0, 28.0)
+        .shrink()
+        .center()
+        .radius(8.0)
+        .hover_group()
+        .hover_fill(p.accent)
+        .focus_ring(2.0, -2.0, p.ring)
+        .on_press(|s: &mut AppState| s.send(Intent::ToggleSidebar))
+        .child(
+            icon(&PANEL_LEFT_CLOSE, 16.0)
+                .key("sidebar-chrome/sidebar-trigger/icon")
+                .color(p.muted_fg),
         )
 }
 

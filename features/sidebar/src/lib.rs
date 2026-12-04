@@ -107,11 +107,15 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
         .layout_size("sidebar/scroll")
         .map(|[_, h]| h)
         .unwrap_or(0.0);
+    // `SidebarContent` drops the first group's top padding when it has a fixed header
+    // (`fixedHeader && [&>[data-sidebar=group]:first-child]:pt-0`): the search group above
+    // already ends in 8 pt, and adding another 8 here would start the list 8 pt below web.
     let mut list = col()
         .key("sidebar/list")
         .w_full()
         .min_h(viewport_h)
-        .padding(8.0)
+        .px(8.0)
+        .pb(8.0)
         .child(main);
     if part.is_empty() {
         list = list.child(empty_state(s));
