@@ -14,13 +14,13 @@
 //! fill is the flattened glass without the blur.
 //!
 //! The implementation is split under this directory: `rows` builds items and the small row
-//! helpers, `surface` builds the anchored popup, `story` is the gallery scene, `state` is the
-//! keyboard highlight model its tests pin, and `tests` drives the real popup with key events.
+//! helpers, `surface` builds the anchored popup, `story` is the gallery scene, and `tests`
+//! drives the real
+//! popup with key events (arrows, Return, Escape).
 
 mod rows;
 mod story;
 mod surface;
-pub mod state;
 
 pub use rows::{
     CheckboxVariant, ItemDensity, ItemVariant, MenuEntry, MenuItem, menu_group_label,
