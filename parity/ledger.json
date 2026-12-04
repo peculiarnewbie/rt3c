@@ -859,7 +859,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "UI-001",
       "title": "Parity: seed upstream threads as Working, Input and Failed like the fixture",
       "tier": "strong",
