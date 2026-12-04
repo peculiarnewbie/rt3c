@@ -793,7 +793,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-sidebar-header",
       "title": "Sidebar header: sidebar toggle button and list offset",
       "tier": "swarm",
