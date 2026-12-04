@@ -2946,6 +2946,7 @@ dependencies = [
  "t3-kernel",
  "t3-runtime",
  "t3-ui",
+ "web-sys",
 ]
 
 [[package]]
