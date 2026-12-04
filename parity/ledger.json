@@ -769,7 +769,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "K-003",
       "title": "Shell: bind upstream default keybindings that rt3c has commands for",
       "tier": "strong",
