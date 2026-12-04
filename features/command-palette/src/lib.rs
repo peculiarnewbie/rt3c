@@ -3,8 +3,8 @@
 //! `apps/web/src/components/CommandPalette.tsx`, `CommandPaletteContent.tsx`,
 //! `CommandPaletteResults.tsx` and `CommandPalette.logic.ts`.
 //!
-//! The app has no global key dispatch yet, so ⌘K itself is wired later by the shell. Features
-//! that want to open the palette call [`open`]. The dialog primitive supplies the backdrop,
+//! The shell binds ⌘K (`commandPalette.toggle`) and opens the project picker for `chat.new`
+//! ([`open_new_thread_in`]). Features that want to open the palette call [`open`]. The dialog primitive supplies the backdrop,
 //! focus trap, Escape and backdrop dismissal; this feature supplies what is inside.
 
 mod filter;
@@ -15,7 +15,14 @@ mod view;
 
 use t3_kernel::{AppState, Feature, Region};
 
-pub use logic::{PaletteState, close, open};
+pub use logic::{PaletteState, close, is_open, open};
+
+/// Open the palette straight on the "New thread in…" project picker, as upstream's
+/// `openCommandPalette({ open: "new-thread-in" })` (the `OpenNewThreadIn` action) does.
+pub fn open_new_thread_in(s: &mut AppState) {
+    open(s);
+    logic::push_view(s.slots.get_mut::<PaletteState>(), logic::ViewKind::NewThreadIn);
+}
 
 pub const FEATURES: &[Feature] = &[Feature {
     id: "command-palette",

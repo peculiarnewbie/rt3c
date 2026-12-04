@@ -126,6 +126,30 @@ fn view(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
     Some(lane)
 }
 
+/// Whether the composer's model picker is open (upstream `isModelPickerOpen`).
+pub fn model_picker_open(s: &AppState) -> bool {
+    s.slots
+        .get::<model_picker::State>()
+        .is_some_and(|state| state.is_open())
+}
+
+/// Upstream `modelPicker.toggle` (`composerShortcuts.ts` → `toggleModelPicker`): close the
+/// picker when open, else open it on the tab a click on its trigger would. Does nothing without
+/// an open thread, where there is no composer.
+pub fn toggle_model_picker(s: &mut AppState) {
+    let Some(id) = s.selected_thread().cloned() else {
+        return;
+    };
+    if s.model.thread(&id).is_none() {
+        return;
+    }
+    if model_picker_open(s) {
+        s.slots.get_mut::<model_picker::State>().close();
+    } else {
+        model_picker::show(s, &id, None);
+    }
+}
+
 /// Push the draft's trimmed text as a send and clear the field, upstream `sendComposer`'s happy
 /// path. An empty (or whitespace-only) draft sends nothing.
 pub(crate) fn submit(s: &mut AppState, thread: &ThreadId) {
