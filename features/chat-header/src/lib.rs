@@ -9,9 +9,8 @@
 //! shows whether the sidebar is open or closed; while closed (and the sidebar region is not
 //! drawn) it lands over the chat header, so this feature draws it as an overlay and insets the
 //! header content to `--workspace-titlebar-content-left`, as upstream's
-//! `COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS` does. On the no-active-thread screen that inset
-//! belongs to `features/no-active-thread`'s page header, which this card may not change, so the
-//! overlay repaints that header's left strip with the same inset (see `home_page_header_inset`).
+//! `COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS` does (`features/no-active-thread`'s page header
+//! applies the same inset).
 //!
 //! The branch is not in the header upstream; it lives in the composer's `BranchToolbar`.
 //! Threads have no parent link or share origin in `t3-kernel` yet, and projects carry no favicon
@@ -19,7 +18,7 @@
 
 use rune::{Cx, Direction, El, Icon, el, icon, row, text};
 use t3_kernel::{AppState, Feature, Intent, Project, Region, Thread, ThreadId, View};
-use t3_ui::{Palette, palette, type_scale};
+use t3_ui::{palette, type_scale};
 
 pub const FEATURES: &[Feature] = &[
     Feature {
@@ -112,14 +111,9 @@ fn sidebar_trigger_layer(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
     }
     let p = palette(s.dark);
     // The overlay list is laid out after the app body, so pin it over the whole window.
-    let mut layer = el()
+    let layer = el()
         .key("chat-header/sidebar-trigger-layer")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0));
-    // The no-active-thread page header has the same collapsed-sidebar inset upstream; that
-    // feature is outside this card, so repaint its left strip while the sidebar is closed.
-    if s.route == t3_kernel::Route::Home && !s.model.projects.is_empty() {
-        layer = layer.child(home_page_header_inset(&p));
-    }
     Some(layer.child(
         row()
             .key("chat-header/sidebar-trigger")
@@ -144,30 +138,6 @@ fn sidebar_trigger_layer(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
             // `--workspace-controls-left` 12 plus `ml-px`, centred in the 52 pt topbar.
             .pin(Some(13.0), Some(12.0), None, None),
     ))
-}
-
-/// `WorkspacePageHeader`'s label on `NoActiveThreadState`, inset to
-/// `--workspace-titlebar-content-left` as `COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS` does. Covered
-/// over the page header's own copy (`features/no-active-thread` draws it at the 20 pt gutter)
-/// only while the sidebar is closed.
-fn home_page_header_inset(p: &Palette) -> El {
-    row()
-        .key("chat-header/home-page-header-inset")
-        .pin(Some(0.0), Some(0.0), None, None)
-        // The label is ~96 pt at 14 pt medium; the strip only has to cover it and its inset.
-        .w(200.0)
-        .h(52.0)
-        .pl(52.0)
-        .border_sides([0.0, 0.0, 1.0, 0.0], p.border)
-        .center_y()
-        .fill(p.bg)
-        .child(
-            text("No active thread")
-                .key("chat-header/home-page-header-inset/label")
-                .font(type_scale::SM_MEDIUM)
-                .color(p.muted_fg)
-                .opacity(0.6),
-        )
 }
 
 /// The project crumb: a 14 pt project mark and the name, a button that starts a new thread in
