@@ -6,8 +6,15 @@
 //! `Sidebar.logic.test.ts` ("Working shelf", `sortInboxThreadsByReturn`).
 //!
 //! The Working shelf is upstream's default (`sidebarWorkingShelfEnabled` defaults to true).
+//!
+//! Pinned reads the order keys a drop writes (`sort_pinned_threads_by_order_key` in
+//! `t3_kernel`). With the Working shelf on, Active is in inbox-return order
+//! (`sortInboxThreadsByReturn`), so a drop can move a thread into Active but not reorder it.
 
-use t3_kernel::{Thread, ThreadStatus};
+use t3_kernel::{
+    SidebarListItem, SidebarListMarker, SidebarSection, Thread, ThreadStatus,
+    sort_pinned_threads_by_order_key,
+};
 
 use crate::status::effective_snoozed;
 
@@ -47,7 +54,7 @@ pub fn is_thread_working(t: &Thread) -> bool {
     )
 }
 
-/// Threads in each section, each in its upstream order.
+/// The threads in each section, each in its upstream order.
 #[derive(Debug, Default)]
 pub struct Partition<'a> {
     pub pinned: Vec<&'a Thread>,
@@ -67,10 +74,13 @@ impl Partition<'_> {
     }
 }
 
-/// `sortInboxThreadsByReturn`'s timestamp: the latest of creation, unsettling, the run's request
-/// and its end. The model's last activity stands in for the first three.
+/// `sortInboxThreadsByReturn`'s timestamp: the latest of creation, unsettling, the latest run's
+/// request (its start while running) and its end.
 fn inbox_return_at(t: &Thread) -> i64 {
-    t.updated_at_ms.max(t.completed_at_ms.unwrap_or(0))
+    [t.unsettled_at_ms, t.turn_started_at_ms, t.completed_at_ms]
+        .into_iter()
+        .flatten()
+        .fold(t.created_at_ms, i64::max)
 }
 
 /// `resolveSettledThreadTimestamp`: when it settled, else its last activity.
@@ -99,9 +109,12 @@ pub fn partition(threads: &[Thread], now_ms: i64) -> Partition<'_> {
             _ => p.active.push(t),
         }
     }
-    // `sortPinnedThreadsByOrderKey`: a thread nobody arranged (no pin order key, which the model
-    // lacks) sorts newest first by creation; last activity stands in for creation.
-    newest_first(&mut p.pinned, |t| t.updated_at_ms);
+    // `sortPinnedThreadsByOrderKey`: keyed threads by key, then keyless ones newest first by
+    // creation. A drop writes these keys.
+    p.pinned = sort_pinned_threads_by_order_key(&p.pinned);
+    // The default sidebar has the Working shelf on, so Active is `sortInboxThreadsByReturn`
+    // (time order), not `sortActiveThreadsByOrderKey`; drops into Active don't reorder it
+    // (`active_time_ordered` in drag.rs).
     newest_first(&mut p.active, inbox_return_at);
     // `sortWorkingThreadsBySend`: by the user's latest message.
     newest_first(&mut p.working, |t| t.updated_at_ms);
@@ -109,6 +122,56 @@ pub fn partition(threads: &[Thread], now_ms: i64) -> Partition<'_> {
         .sort_by_key(|t| (t.snoozed_until_ms.unwrap_or(0), t.id.0.clone()));
     newest_first(&mut p.settled, settled_at);
     p
+}
+
+/// `sidebarListItemsFresh` in `Sidebar.tsx`: the flat list the drop target is resolved against,
+/// markers and rows in drawing order. The Working, Snoozed and Settled rows past the sidebar's
+/// visible page are included too; a row without a mounted element is simply never the row under
+/// the pointer, and the Pinned and Active orders a drop writes do not depend on them.
+pub fn list_items(s: &t3_kernel::AppState) -> Vec<SidebarListItem> {
+    let part = partition(&s.model.threads, s.model.now_ms);
+    let thread = |t: &Thread| SidebarListItem::Thread {
+        thread: t.id.clone(),
+        section: sidebar_section(t, s.model.now_ms),
+    };
+    let mut items = vec![SidebarListItem::Marker(SidebarListMarker::PinnedHeader)];
+    items.extend(part.pinned.iter().map(|t| thread(t)));
+    items.push(SidebarListItem::Marker(SidebarListMarker::PinnedDivider));
+    items.push(SidebarListItem::Marker(
+        SidebarListMarker::ActivePlaceholder,
+    ));
+    items.extend(part.active.iter().map(|t| thread(t)));
+    if !part.working.is_empty() {
+        items.push(SidebarListItem::Marker(SidebarListMarker::WorkingHeader));
+        items.extend(part.working.iter().map(|t| thread(t)));
+    }
+    if !part.snoozed.is_empty() {
+        items.push(SidebarListItem::Marker(SidebarListMarker::SnoozedHeader));
+        items.extend(part.snoozed.iter().map(|t| thread(t)));
+    }
+    items.push(SidebarListItem::Marker(SidebarListMarker::SettledHeader));
+    items.push(SidebarListItem::Marker(
+        SidebarListMarker::SettledPlaceholder,
+    ));
+    items.extend(part.settled.iter().map(|t| thread(t)));
+    items
+}
+
+/// The section a thread is drawn in (Working threads are Active for a drop: dropping one does
+/// nothing, and a drop into Active never moves a Working row there).
+fn sidebar_section(t: &Thread, now_ms: i64) -> SidebarSection {
+    match resolve_sidebar_thread_section(
+        effective_snoozed(t, now_ms),
+        t.settled,
+        t.pinned_at_ms.is_some(),
+    ) {
+        Section::Snoozed => SidebarSection::Snoozed,
+        Section::Settled => SidebarSection::Settled,
+        Section::Pinned => SidebarSection::Pinned,
+        Section::Active if is_thread_working(t) => SidebarSection::Working,
+        Section::Active => SidebarSection::Active,
+        Section::Working => SidebarSection::Working,
+    }
 }
 
 #[cfg(test)]
@@ -204,22 +267,49 @@ mod tests {
     fn inbox_puts_the_thread_that_finished_last_on_top() {
         let threads = vec![
             Thread {
-                updated_at_ms: 1100,
+                created_at_ms: 1100,
                 ..thread("new", Idle)
             },
             Thread {
-                updated_at_ms: 100,
+                created_at_ms: 100,
                 completed_at_ms: Some(1200),
                 ..thread("old-finished-now", Idle)
             },
             Thread {
-                updated_at_ms: 1130,
+                created_at_ms: 1130,
                 ..thread("reopened", Idle)
             },
         ];
         let p = partition(&threads, 0);
         let ids: Vec<_> = p.active.iter().map(|t| t.id.0.as_str()).collect();
         assert_eq!(ids, ["old-finished-now", "reopened", "new"]);
+    }
+
+    /// `sortPinnedThreadsByOrderKey`: keyed rows by key, then keyless rows newest first.
+    #[test]
+    fn pinned_reads_the_pin_order_keys_a_drop_writes() {
+        let threads = vec![
+            Thread {
+                pinned_at_ms: Some(1),
+                pin_order_key: Some("a2".into()),
+                created_at_ms: 50,
+                ..thread("third", Idle)
+            },
+            Thread {
+                pinned_at_ms: Some(1),
+                pin_order_key: Some("a0".into()),
+                created_at_ms: 10,
+                ..thread("first", Idle)
+            },
+            Thread {
+                pinned_at_ms: Some(1),
+                created_at_ms: 90,
+                ..thread("keyless", Idle)
+            },
+        ];
+        let p = partition(&threads, 0);
+        let ids: Vec<_> = p.pinned.iter().map(|t| t.id.0.as_str()).collect();
+        assert_eq!(ids, ["first", "third", "keyless"]);
     }
 
     #[test]
