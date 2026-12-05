@@ -995,7 +995,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "K-005",
       "title": "No colour mixing in primitives, composer and timeline",
       "tier": "strong",
