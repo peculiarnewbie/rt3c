@@ -43,7 +43,13 @@ pub fn run(s: &mut AppState, command: &str, repeat: bool) -> bool {
             start_new_local(s);
             true
         }
-        "rightPanel.toggle" | "rightPanel.close" | "diff.toggle" | "modelPicker.toggle"
+        "rightPanel.toggle"
+        | "rightPanel.close"
+        | "diff.toggle"
+        | "modelPicker.toggle"
+        | "thread.pin"
+        | "thread.settle"
+        | "thread.copyReference"
             if chat_view(s) =>
         {
             chat_view_command(s, command, repeat)
@@ -71,6 +77,11 @@ fn chat_route(s: &AppState) -> bool {
 fn chat_view(s: &AppState) -> bool {
     s.selected_thread().is_some_and(|id| s.model.thread(id).is_some())
         && !t3_feature_command_palette::is_open(s)
+}
+
+/// The open thread, as the chat view's commands act on it.
+fn open_thread(s: &AppState) -> Option<&t3_kernel::Thread> {
+    s.selected_thread().and_then(|id| s.model.thread(id))
 }
 
 /// `chat.new` in `chatRouteCommands.ts`: with exactly one project (or none) start a thread in
@@ -137,6 +148,48 @@ fn chat_view_command(s: &mut AppState, command: &str, repeat: bool) -> bool {
                     turn: s.diff.turn.clone(),
                     file: s.diff.file.clone(),
                 });
+            }
+            true
+        }
+        // `useThreadLifecycle.tsx`: pin or unpin the open thread, first press only. An open
+        // popup lets the key through. Upstream asks before unpinning only when
+        // `confirmThreadUnpin` is on (off by default).
+        "thread.pin" => {
+            if layer_open {
+                return false;
+            }
+            if !repeat && let Some(thread) = open_thread(s) {
+                s.send(if thread.pinned_at_ms.is_some() {
+                    Intent::UnpinThread(thread.id.clone())
+                } else {
+                    Intent::PinThread {
+                        thread: thread.id.clone(),
+                        order_key: None,
+                    }
+                });
+            }
+            true
+        }
+        // `useThreadLifecycle.tsx`: settle the open thread, or un-settle a settled one. Upstream
+        // then moves on to the next sidebar thread (`settleAndAdvance`); rt3c stays on it.
+        "thread.settle" => {
+            if layer_open {
+                return false;
+            }
+            if !repeat && let Some(thread) = open_thread(s) {
+                s.send(if thread.settled {
+                    Intent::UnsettleThread(thread.id.clone())
+                } else {
+                    Intent::SettleThread(thread.id.clone())
+                });
+            }
+            true
+        }
+        // `ChatView.tsx`: copy the open thread's link (upstream copies its pull request's link
+        // instead when it has one; rt3c has no pull requests yet).
+        "thread.copyReference" => {
+            if !repeat && let Some(thread) = open_thread(s) {
+                s.send(Intent::CopyThreadReference(thread.id.clone()));
             }
             true
         }
@@ -237,6 +290,41 @@ mod tests {
         assert!(!run(&mut s, "rightPanel.toggle", false));
         assert!(run(&mut s, "modelPicker.toggle", false));
         assert!(!t3_feature_composer::model_picker_open(&s));
+    }
+
+    #[test]
+    fn thread_keys_pin_settle_and_copy_the_open_thread() {
+        let mut s = on_thread();
+        let t1 = ThreadId("t-1".into());
+        assert!(run(&mut s, "thread.pin", false));
+        assert!(run(&mut s, "thread.settle", false));
+        assert!(run(&mut s, "thread.copyReference", false));
+        assert_eq!(
+            s.intents,
+            [
+                Intent::PinThread {
+                    thread: t1.clone(),
+                    order_key: None
+                },
+                Intent::SettleThread(t1.clone()),
+                Intent::CopyThreadReference(t1.clone()),
+            ]
+        );
+        // A held key is taken but does nothing; a pinned, settled thread flips back.
+        s.intents.clear();
+        assert!(run(&mut s, "thread.pin", true));
+        assert!(s.intents.is_empty());
+        s.model.threads[0].pinned_at_ms = Some(1);
+        s.model.threads[0].settled = true;
+        run(&mut s, "thread.pin", false);
+        run(&mut s, "thread.settle", false);
+        assert_eq!(
+            s.intents,
+            [Intent::UnpinThread(t1.clone()), Intent::UnsettleThread(t1)]
+        );
+        // Off a thread the keys pass through.
+        s.route = Route::Home;
+        assert!(!run(&mut s, "thread.pin", false));
     }
 
     #[test]
