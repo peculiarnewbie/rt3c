@@ -140,7 +140,22 @@ pub fn sample_model() -> Model {
         ],
         providers: providers(),
         now_ms: NOW_MS,
+        git_status: Some(sample_git_status()),
+        // The parity capture's machine has Cursor, so upstream's card reads "Open in Cursor".
+        available_editors: vec!["cursor".into()],
         ..Model::default()
+    }
+}
+
+/// The selected thread's checkout as the parity capture seeds it (`parity/lib/seed.mjs`): a
+/// fresh `git init` on `main` with one commit, no remote and nothing changed, so the thread
+/// details card offers Publish repository and shows Uncommitted +0 -0.
+pub fn sample_git_status() -> GitStatus {
+    GitStatus {
+        is_repo: true,
+        ref_name: Some("main".into()),
+        is_default_ref: true,
+        ..GitStatus::default()
     }
 }
 

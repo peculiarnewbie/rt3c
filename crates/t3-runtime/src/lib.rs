@@ -9,6 +9,7 @@ pub mod commands;
 pub mod project;
 pub mod runtime;
 pub mod supervisor;
+mod vcs_stream;
 
 pub use runtime::{ConnectionPhase, RuntimeConfig, RuntimeHandle, WakeFn};
 pub use supervisor::{Effect, Event, FailureKind, State, retry_delay_ms, step};
