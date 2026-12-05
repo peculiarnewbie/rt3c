@@ -1016,7 +1016,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "K-006",
       "title": "Sidebar thread actions: intents, server commands, search state",
       "tier": "strong",
