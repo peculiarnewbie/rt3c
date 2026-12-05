@@ -74,11 +74,6 @@ const CARD_ESTIMATE: f32 = 82.0;
 /// around a 32 pt icon row. Without the reserve the shelves are pushed 44 pt below web and the
 /// last one (Settled) hides under the footer.
 const FOOTER_HEIGHT: f32 = 44.0;
-/// Upstream's sidebar column is `16rem` *including* its 1 pt right border, so its content is
-/// 255 pt wide. The desktop shell gives this region 260 pt and draws its rule after it; the 5 pt
-/// difference is reserved here so cards, their status pills and the shelf counts end where web's
-/// do. Drop it when the shell's sidebar is 255 pt plus its rule.
-const SIDEBAR_EXTRA_WIDTH: f32 = 5.0;
 
 fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
     let p = palette(s.dark);
@@ -204,7 +199,6 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
             .grow(1.0)
             .min_h(0.0)
             .pb(FOOTER_HEIGHT)
-            .pr(SIDEBAR_EXTRA_WIDTH)
             .fill(p.sidebar)
             .child(
                 col()

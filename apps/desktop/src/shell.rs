@@ -23,9 +23,11 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let mut body = row().key("shell").w_full().h_full().fill(p.bg);
     if s.sidebar_open {
         body = body.child(
+            // Upstream's `--sidebar-width` is `16rem` including the sidebar's 1 pt right border:
+            // 255 pt of content plus the rule below.
             col()
                 .key("shell/sidebar")
-                .w(260.0)
+                .w(255.0)
                 .h_full()
                 .child(region_view(s, cx, Region::Sidebar)),
         );
