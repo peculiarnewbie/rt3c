@@ -1039,7 +1039,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "K-007",
       "title": "t3-ui: the tokens thread details and text fields still approximate",
       "tier": "strong",
