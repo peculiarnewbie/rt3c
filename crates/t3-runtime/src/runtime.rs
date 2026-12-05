@@ -57,6 +57,8 @@ enum RuntimeCmd {
 
 enum RuntimeUpdate {
     PhaseChanged,
+    /// A second passed while the open thread's turn runs: its "Working for …" timer moves on.
+    Clock,
     ServerConfig(Box<ServerConfig>),
     Shell(Box<OrchestrationV2ShellStreamItem>),
     Thread {
@@ -188,7 +190,7 @@ impl RuntimeHandle {
         let mut changed = false;
         while let Ok(update) = rx.try_recv() {
             match update {
-                RuntimeUpdate::PhaseChanged => {
+                RuntimeUpdate::PhaseChanged | RuntimeUpdate::Clock => {
                     changed = true;
                 }
                 RuntimeUpdate::ServerConfig(cfg) => {
@@ -227,6 +229,8 @@ async fn run_supervisor_loop(
     let mut shell_stream: Option<RpcStream<rpc::OrchestrationSubscribeShell>> = None;
     let mut thread_stream: Option<(ThreadId, RpcStream<rpc::OrchestrationSubscribeThread>)> = None;
     let mut retry_delay: Option<Duration> = None;
+    // When the next clock tick is due (Unix ms), while the open thread's turn runs.
+    let mut next_tick_ms: Option<i64> = None;
     // A pairing credential is single-use: after the first `/oauth/token` exchange this holds the
     // resulting access token so reconnects don't replay the pairing credential.
     let mut auth = config.auth.clone();
@@ -295,10 +299,27 @@ async fn run_supervisor_loop(
             Shell(Option<Result<OrchestrationV2ShellStreamItem, t3_wire::RpcError<t3_wire::types::OrchestrationSubscribeShellError>>>),
             Thread(Option<(ThreadId, Option<Result<OrchestrationV2ThreadStreamItem, t3_wire::RpcError<t3_wire::types::OrchestrationSubscribeThreadError>>>)>),
             RetryFired,
+            Clock,
         }
+
+        // Upstream's working timer ticks once a second (`tickTextContent`); nothing ticks while
+        // no turn runs, so an idle window stays still.
+        let turn_running = selected_thread
+            .as_ref()
+            .is_some_and(|t| meta.turn_running.contains(&t.0));
+        let now = now_unix_ms();
+        next_tick_ms = turn_running.then(|| next_tick_ms.unwrap_or(now + 1_000));
+        let clock_delay = next_tick_ms.map(|at| Duration::from_millis((at - now).max(0) as u64));
 
         let tick = {
             let delay = retry_delay;
+            let clock_fut = async move {
+                match clock_delay {
+                    Some(d) => sleep(d).await,
+                    None => futures_util::future::pending::<()>().await,
+                }
+            }
+            .fuse();
             let retry_fut = async move {
                 match delay {
                     Some(d) => sleep(d).await,
@@ -321,13 +342,14 @@ async fn run_supervisor_loop(
             }
             .fuse();
 
-            futures_util::pin_mut!(retry_fut, shell_next, thread_next);
+            futures_util::pin_mut!(retry_fut, clock_fut, shell_next, thread_next);
 
             select_biased! {
                 cmd = cmd_rx.next().fuse() => LoopTick::Cmd(cmd),
                 item = shell_next => LoopTick::Shell(item),
                 item = thread_next => LoopTick::Thread(item),
                 _ = retry_fut => LoopTick::RetryFired,
+                _ = clock_fut => LoopTick::Clock,
             }
         };
 
@@ -455,6 +477,10 @@ async fn run_supervisor_loop(
                         }
                     }
                 }
+            }
+            LoopTick::Clock => {
+                next_tick_ms = None;
+                upd_tx.send(RuntimeUpdate::Clock);
             }
             LoopTick::RetryFired => {
                 retry_delay = None;

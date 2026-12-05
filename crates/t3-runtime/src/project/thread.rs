@@ -18,6 +18,7 @@ use super::json::{arr_at, bool_at, owned, str_at};
 use super::requests::{
     all_items, apply_item_event, apply_request_event, approvals_from_projection,
 };
+use super::turn::{apply_projection_turn_start, apply_run_event};
 use super::work::work_entry;
 
 /// Applies one `OrchestrationV2ThreadStreamItem` for the currently selected thread into `model`.
@@ -140,6 +141,7 @@ fn apply_thread_projection(model: &mut Model, proj: &OrchestrationV2ThreadProjec
     let items = all_items(&projection);
     model.approvals = approvals_from_projection(arr_at(&projection, "runtimeRequests"), &items);
     model.turn_diffs = turn_diffs_from_projection(&projection, &model.turn_diffs);
+    apply_projection_turn_start(model, &projection);
 }
 
 /// Adds or updates a message, keeping its place. `None` text keeps the text it has.
@@ -220,6 +222,7 @@ pub(crate) fn apply_domain_event_json(model: &mut Model, val: &Value) {
         "turn-item.updated" => apply_turn_item_event(model, payload),
         "runtime-request.updated" => apply_request_event(model, payload),
         "checkpoint.captured" => apply_checkpoint_event(model, payload),
+        "run.created" | "run.updated" => apply_run_event(model, payload),
         _ => {}
     }
 }
