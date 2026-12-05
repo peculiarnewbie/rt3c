@@ -15,13 +15,7 @@ use t3_ui::{Palette, palette, type_scale};
 
 /// `h3` in the library: `text-base font-semibold text-foreground`.
 fn heading_font() -> TextStyle {
-    // TODO(t3-ui): `text-base font-semibold` (16 pt/600 and a 24 pt line height); type_scale
-    // has 16 pt/400 (`BASE`) and 14 pt/600 (`TITLE`), so weight and line height are set here.
-    TextStyle {
-        weight: 600.0,
-        line_height: 24.0,
-        ..type_scale::BASE
-    }
+    type_scale::BASE_SEMIBOLD
 }
 
 pub fn view(s: &AppState) -> El {
@@ -76,14 +70,13 @@ fn mode_tile(s: &AppState, p: &Palette, mode: ThemeMode, id: &str, label: &str) 
     };
     // Inactive: `border-border/70 bg-card/60`; active: no border plus `bg-accent/30` and the
     // inset `ring-2 ring-ring`. The 2 pt border stands in for the ring.
-    // TODO(t3-ui): a `--ring` palette token; `primary` is the closest.
     let border = if active {
         2.0
     } else {
         1.0
     };
     let border_color = if active {
-        p.primary
+        p.ring
     } else {
         p.border_70
     };
