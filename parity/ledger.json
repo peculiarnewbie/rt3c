@@ -905,7 +905,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-timeline-working",
       "title": "Timeline: 'Working for …' row on a running turn",
       "tier": "swarm",
@@ -928,7 +928,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-chat-header-icon",
       "title": "Chat header: the project's coloured icon",
       "tier": "swarm",
@@ -948,7 +948,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-composer-footer",
       "title": "Composer: attach and dictation buttons",
       "tier": "swarm",
@@ -995,7 +995,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "K-005",
       "title": "No colour mixing in primitives, composer and timeline",
       "tier": "strong",

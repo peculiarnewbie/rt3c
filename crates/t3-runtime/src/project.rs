@@ -7,7 +7,7 @@
 //!
 //! The selected thread's detail (messages, work log, approvals, turn diffs) is in [`thread`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use t3_kernel::{
     Model, ModelSelection, Project, ProjectId, ProjectScript, ProviderInstance, ProviderInstanceId, ProviderModel,
@@ -27,6 +27,7 @@ mod thread;
 mod thread_tests;
 mod tool;
 mod vcs;
+mod turn;
 mod work;
 
 pub use thread::apply_thread_item;
@@ -39,6 +40,9 @@ pub struct ProjectionMeta {
     pub environment_machine: String,
     /// Maps `thread_id` -> `active_run_id` (falling back to `latest_run_id`) for `StopTurn`.
     pub active_runs: HashMap<String, String>,
+    /// Threads whose turn runs ([`Thread::turn_running`]): the open one's "Working for …" timer
+    /// ticks while it is here.
+    pub turn_running: HashSet<String>,
     /// Maps `provider_instance_id` -> `driver` kind for thread icons.
     pub provider_drivers: HashMap<String, String>,
 }
@@ -161,6 +165,7 @@ pub fn apply_shell_item(
                     .map(project_from_shell)
                     .collect();
                 meta.active_runs.clear();
+                meta.turn_running.clear();
                 model.threads = snap
                     .snapshot
                     .threads
@@ -198,6 +203,7 @@ pub fn apply_shell_item(
         OrchestrationV2ShellStreamItem::ThreadRemoved(ev) => {
             let id = ThreadId(ev.thread_id.clone());
             meta.active_runs.remove(&ev.thread_id);
+            meta.turn_running.remove(&ev.thread_id);
             model.threads.retain(|t| t.id != id);
         }
         OrchestrationV2ShellStreamItem::Synchronized(_)
@@ -236,6 +242,16 @@ fn record_active_run(meta: &mut ProjectionMeta, t: &OrchestrationV2ThreadShell) 
         meta.active_runs.insert(t.id.clone(), run_id.clone());
     } else {
         meta.active_runs.remove(&t.id);
+    }
+    let summary = Thread {
+        status: resolve_thread_status(t),
+        turn_started_at_ms: turn::shell_turn_started_at_ms(t),
+        ..Thread::default()
+    };
+    if summary.turn_running() {
+        meta.turn_running.insert(t.id.clone());
+    } else {
+        meta.turn_running.remove(&t.id);
     }
 }
 
@@ -297,6 +313,7 @@ fn thread_from_shell(t: &OrchestrationV2ThreadShell, meta: &ProjectionMeta) -> T
             model: t.model_selection.model.clone(),
         }),
         worktree_path: t.worktree_path.clone(),
+        turn_started_at_ms: turn::shell_turn_started_at_ms(t),
     }
 }
 

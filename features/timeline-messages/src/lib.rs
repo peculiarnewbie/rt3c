@@ -4,7 +4,8 @@
 //! styled after the `.chat-markdown` rules; the work between messages draws through [`work`]
 //! (upstream `WorkLog.tsx`, `TimelineWorkGroupRows.tsx`, `TimelineWorkEntryRow.tsx`); a pending
 //! approval draws through [`approval`] (upstream `TimelinePendingApprovalRow.tsx`). Attachments,
-//! timestamps, message actions, run states and folds land with their own cards.
+//! timestamps, message actions, run states and folds land with their own cards. A running turn's
+//! "Working for …" row draws through [`working`].
 
 mod approval;
 mod icons;
@@ -12,6 +13,7 @@ mod markdown;
 mod rows;
 mod scenes;
 mod work;
+mod working;
 
 use std::rc::Rc;
 
@@ -62,6 +64,13 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     ),
     ("timeline-approval-menu", scenes::approval_menu),
     ("timeline-approval-light", scenes::approval_light),
+    ("timeline-working-default", scenes::working_default),
+    ("timeline-working-finished", scenes::working_finished),
+    ("timeline-working-light", scenes::working_light),
+    (
+        "timeline-working-unknown-start",
+        scenes::working_unknown_start,
+    ),
 ];
 
 /// UI state only this feature uses.
@@ -89,7 +98,7 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
     s.selected_thread()?;
     let p = palette(s.dark);
     // One list for messages and the work between them, as upstream's timeline items are.
-    let items = Rc::new(s.model.timeline());
+    let items = Rc::new(working::rows(s));
     if items.is_empty() {
         return Some(empty_state(&p));
     }
@@ -115,8 +124,11 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
         .virtual_rows(
             items.len(),
             ROW_ESTIMATE,
-            move |s: &AppState, i| std::borrow::Cow::Owned(keys[i].key(&s.model)),
-            move |s: &AppState, i| rows::timeline_row(s, &build[i], bubble_max, lane_w),
+            move |s: &AppState, i| std::borrow::Cow::Owned(keys[i].key(s)),
+            move |s: &AppState, i| match &build[i] {
+                working::Row::Item(item) => rows::timeline_row(s, item, bubble_max, lane_w),
+                working::Row::Working(started) => working::working_row(s, *started),
+            },
         );
 
     let mut root = col()

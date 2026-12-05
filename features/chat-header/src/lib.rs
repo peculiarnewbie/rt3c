@@ -14,13 +14,18 @@
 //!
 //! The branch is not in the header upstream; it lives in the composer's `BranchToolbar`.
 //! Threads have no parent link or share origin in `t3-kernel` yet, and projects carry no favicon
-//! or icon data; those parts of the header are left out.
+//! or icon override; those parts of the header are left out, while the project crumb draws
+//! `ProjectFavicon`'s name-derived monogram fallback.
+
+mod monogram;
 
 mod controls;
 
 use rune::{Cx, Direction, El, Icon, el, icon, row, text};
 use t3_kernel::{AppState, Feature, Intent, Project, Region, Thread, ThreadId, View};
-use t3_ui::{palette, type_scale};
+use t3_ui::{Palette, palette, type_scale};
+
+use crate::monogram::{project_color_index, project_monogram};
 
 pub const FEATURES: &[Feature] = &[
     Feature {
@@ -143,9 +148,10 @@ fn sidebar_trigger_layer(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
     ))
 }
 
-/// The project crumb: a 14 pt project mark and the name, a button that starts a new thread in
-/// the project (`onNewThreadInProject`). Upstream uses the project's favicon or a monogram;
-/// `Project` has no icon data yet, so this shows the lucide folder the favicon falls back to.
+/// The project crumb: the project's monogram tile and its name, a button that starts a new
+/// thread in the project (`onNewThreadInProject`). Upstream uses the project's favicon or icon
+/// override when it has one; `Project` has none yet, so this draws `ProjectFavicon`'s fallback,
+/// `ProjectMonogram`, exactly as the sidebar cards do.
 fn project_crumb(s: &AppState, project: &Project) -> El {
     let p = palette(s.dark);
     let new_thread_project = project.id.clone();
@@ -156,6 +162,7 @@ fn project_crumb(s: &AppState, project: &Project) -> El {
         .gap(6.0)
         .shrink()
         .min_w(0.0)
+        .center_y()
         .radius(2.0)
         .focusable(true)
         .hover_group()
@@ -164,12 +171,7 @@ fn project_crumb(s: &AppState, project: &Project) -> El {
                 project: new_thread_project.clone(),
             })
         })
-        .child(
-            icon(&FOLDER_CODE, 14.0)
-                .key("chat-header/project-icon")
-                .color(p.muted_fg)
-                .group_color(p.fg),
-        )
+        .child(project_mark(&p, project))
         .child(
             text(project.name.clone())
                 .key("chat-header/project-name")
@@ -180,6 +182,31 @@ fn project_crumb(s: &AppState, project: &Project) -> El {
                 .min_w(0.0)
                 .truncate_middle()
                 .dir(Direction::Auto),
+        )
+}
+
+/// `ProjectFavicon`'s `ProjectMonogram` fallback: the name's monogram on a tile of
+/// `deriveProjectIdentity`'s colour. Upstream's monogram is one 16-unit SVG (`size-4`,
+/// `rounded-[25%]`) that the breadcrumb scales to `size-3.5` (14 pt), so its 8.25 pt text scales
+/// with the tile; draw it at 16 and scale to match.
+fn project_mark(p: &Palette, project: &Project) -> El {
+    let color = p.project_colors[project_color_index(&project.name)];
+    el()
+        .key("chat-header/project-icon")
+        .size(14.0, 14.0)
+        .center()
+        .child(
+            el()
+                .size(16.0, 16.0)
+                .radius(4.0)
+                .fill(color.tile)
+                .center()
+                .scale(14.0 / 16.0)
+                .child(
+                    text(project_monogram(&project.name))
+                        .font(type_scale::MONOGRAM)
+                        .color(color.fg),
+                ),
         )
 }
 
@@ -250,13 +277,6 @@ fn project_mut<'a>(s: &'a mut AppState, id: &str) -> &'a mut Project {
         .find(|p| p.id == id)
         .expect("scene names a fixture project")
 }
-
-/// Lucide `folder-code`, the fallback project mark (`ProjectFavicon.tsx`).
-static FOLDER_CODE: Icon = Icon {
-    name: "chat-header-folder-code",
-    view: 24.0,
-    body: r#"<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="m10 10-2 2 2 2M14 10l2 2-2 2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>"#,
-};
 
 /// Lucide `panel-left`, the sidebar toggle while the sidebar is closed (`SidebarTrigger`).
 static PANEL_LEFT: Icon = Icon {

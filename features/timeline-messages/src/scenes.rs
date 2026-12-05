@@ -644,3 +644,36 @@ pub fn approval_light(s: &mut AppState) {
     open_approval_thread(s);
     s.dark = false;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Working-row scenes: the running thread `t-1`, whose turn started 2 minutes before the
+// fixture's now ("Working for 2m 0s"), and the same turn once it has finished.
+
+/// `t-1` open while its turn runs: the working row sits above the reply.
+pub fn working_default(s: &mut AppState) {
+    fixture::open_thread(s, "t-1");
+}
+
+/// `t-1` after its turn finished: upstream drops the working row and shows the reply alone.
+pub fn working_finished(s: &mut AppState) {
+    fixture::open_thread(s, "t-1");
+    if let Some(thread) = s.model.threads.iter_mut().find(|t| t.id.0 == "t-1") {
+        thread.status = t3_kernel::ThreadStatus::Idle;
+        thread.completed_at_ms = Some(fixture::NOW_MS);
+        thread.turn_started_at_ms = None;
+    }
+}
+
+/// [`working_default`] in the light theme.
+pub fn working_light(s: &mut AppState) {
+    working_default(s);
+    s.dark = false;
+}
+
+/// A running turn the server has not dated yet: upstream reads "Working...".
+pub fn working_unknown_start(s: &mut AppState) {
+    working_default(s);
+    if let Some(thread) = s.model.threads.iter_mut().find(|t| t.id.0 == "t-1") {
+        thread.turn_started_at_ms = None;
+    }
+}

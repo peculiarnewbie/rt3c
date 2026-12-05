@@ -8,11 +8,13 @@
 //! [`model_picker`], ported from `ProviderModelPicker.tsx` and its content files.
 //!
 //! A thread is open and nothing else fills the composer: no attachments, banners, slash or mention
-//! menus, pending approval or user input. The model picker is built; effort, permissions, attach
-//! and speech controls are other cards, and the row leaves their space empty.
+//! menus, pending approval or user input. The model picker, the footer's attach button and its
+//! idle dictation button are built ([`footer`]); effort and permissions controls are other cards,
+//! and the row leaves their space empty.
 
 mod actions;
 mod card;
+mod footer;
 mod model_picker;
 mod send;
 

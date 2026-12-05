@@ -15,6 +15,7 @@ mod thread_details;
 mod timeline;
 mod unicode_sets;
 mod work_log;
+mod working;
 
 pub use approval::*;
 pub use approval_text::*;
@@ -27,6 +28,7 @@ pub use provider::*;
 pub use thought::live_thought_line;
 pub use timeline::{TimelineItem, WorkGroup, WorkShape, timeline};
 pub use work_log::*;
+pub use working::*;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ProjectId(pub String);
@@ -116,6 +118,10 @@ pub struct Thread {
     pub model: Option<ModelSelection>,
     /// The thread's own worktree (`worktreePath`); `None` runs in the project folder.
     pub worktree_path: Option<String>,
+    /// When the running turn's work started (upstream `resolveThreadWorkingStartedAt`: the live
+    /// activity run's `workStartedAt ?? startedAt ?? requestedAt`); `None` while no turn runs.
+    /// The timeline's "Working for …" row counts from it.
+    pub turn_started_at_ms: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

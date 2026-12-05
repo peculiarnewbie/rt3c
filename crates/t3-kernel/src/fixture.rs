@@ -43,6 +43,8 @@ pub fn thread(id: &str, project: &str, title: &str, status: ThreadStatus, mins_a
         environment_machine: ENVIRONMENT_MACHINE.into(),
         provider: CODEX.into(),
         model: Some(providers::selection(CODEX)),
+        // A running thread's turn started at its last activity (t-1: 2m before now).
+        turn_started_at_ms: running.then_some(at),
         ..Thread::default()
     }
 }
