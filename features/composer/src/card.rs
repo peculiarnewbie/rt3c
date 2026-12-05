@@ -129,10 +129,12 @@ fn body(thread: &Thread, edit: &TextEdit, p: &Palette) -> El {
         )
 }
 
-/// `data-chat-composer-footer="true"`: `flex items-center px-2 pb-2`. Upstream right-aligns the
-/// controls row (`justify-end`, `gap-0.5`) directly before the primary action; the model picker
-/// now fills its first slot. Effort, permissions, attach and speech controls are other cards.
+/// `data-chat-composer-footer="true"`: `flex items-center px-2 pb-2`. Upstream starts the row with
+/// the attach button (`me-2`), ends it with the controls and the primary action: the model picker,
+/// the idle dictation button and Send/Stop are built; effort and permissions controls are other
+/// cards.
 fn footer(s: &AppState, thread: &Thread, has_content: bool, running: bool, p: &Palette) -> El {
+    let surface = crate::surface(p);
     row()
         .key("composer/footer")
         .w_full()
@@ -141,6 +143,7 @@ fn footer(s: &AppState, thread: &Thread, has_content: bool, running: bool, p: &P
         .pb(8.0)
         .gap(8.0)
         .center_y()
+        .child(crate::footer::attach(p, surface))
         .child(
             row()
                 .key("composer/footer-controls")
@@ -150,11 +153,6 @@ fn footer(s: &AppState, thread: &Thread, has_content: bool, running: bool, p: &P
                 .justify_end()
                 .child(crate::model_picker::trigger(s, &thread.id)),
         )
-        .child(actions::primary(
-            thread,
-            has_content,
-            running,
-            p,
-            crate::surface(p),
-        ))
+        .child(crate::footer::speech(p, surface))
+        .child(actions::primary(thread, has_content, running, p, surface))
 }
