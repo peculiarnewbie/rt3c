@@ -1084,7 +1084,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-sidebar-search",
       "title": "Sidebar: thread search filtering",
       "tier": "swarm",
