@@ -1,7 +1,8 @@
 //! The sample world every snapshot starts from. Keep it stable: parity captures of the web app
 //! are seeded with the same projects and threads from `parity/fixture.json`; the test below
-//! keeps the two in step (projects, threads, their age and sidebar section). Where the web
-//! capture can't match (thread statuses), see `parity/README.md`.
+//! keeps the two in step (projects, threads, their age, status, unseen mark and sidebar
+//! section). Where the web capture still can't match (provider, first message, branch), see
+//! `parity/README.md`.
 
 use crate::model::*;
 use crate::{AppState, Route};
@@ -275,6 +276,24 @@ mod tests {
                 .unwrap_or_else(|| panic!("parity/fixture.json lacks thread {}", t.title));
             let entry = &json[at..json[at..].find('}').map_or(json.len(), |e| at + e)];
             assert!(entry.contains(&mins), "{}: minsAgo differs", t.title);
+            // `status` names how the seeded turn ends (parity/lib/seed.mjs).
+            let status = match t.status {
+                ThreadStatus::Idle => "idle",
+                ThreadStatus::Running => "running",
+                ThreadStatus::NeedsInput => "needs-input",
+                ThreadStatus::Failed => "failed",
+                other => panic!("{}: the parity seed can't produce {other:?}", t.title),
+            };
+            assert!(
+                entry.contains(&format!(r#""status": "{status}""#)),
+                "{}: status differs",
+                t.title
+            );
+            let unseen = t
+                .completed_at_ms
+                .zip(t.last_visited_at_ms)
+                .is_some_and(|(done, visited)| visited < done);
+            assert_eq!(entry.contains(r#""unseen": true"#), unseen, "{}: unseen differs", t.title);
             let section = if t.pinned_at_ms.is_some() {
                 Some("pinned")
             } else if t.settled {
