@@ -882,7 +882,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-sidebar-settled",
       "title": "Sidebar: Settled shelf and status pill position",
       "tier": "swarm",
