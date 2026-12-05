@@ -10,7 +10,7 @@
 mod filter;
 mod icons;
 mod logic;
-mod search;
+use t3_kernel::palette_search as search;
 mod view;
 
 use t3_kernel::{AppState, Feature, Region};
