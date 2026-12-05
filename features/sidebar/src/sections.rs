@@ -7,15 +7,13 @@
 //!
 //! The Working shelf is upstream's default (`sidebarWorkingShelfEnabled` defaults to true).
 //!
-//! Pinned and Active read the order keys a drop writes (`sort_pinned_threads_by_order_key` and
-//! `sort_active_threads_by_order_key`, in `t3_kernel`); the card's drag-to-reorder depends on
-//! it. Upstream with the Working shelf on shows Active in inbox-return order
-//! (`sortInboxThreadsByReturn`); the fixture keeps every thread's creation equal to its last
-//! activity, so unarranged rows keep the same order here.
+//! Pinned reads the order keys a drop writes (`sort_pinned_threads_by_order_key` in
+//! `t3_kernel`). With the Working shelf on, Active is in inbox-return order
+//! (`sortInboxThreadsByReturn`), so a drop can move a thread into Active but not reorder it.
 
 use t3_kernel::{
     SidebarListItem, SidebarListMarker, SidebarSection, Thread, ThreadStatus,
-    sort_active_threads_by_order_key, sort_pinned_threads_by_order_key,
+    sort_pinned_threads_by_order_key,
 };
 
 use crate::status::effective_snoozed;
@@ -76,6 +74,15 @@ impl Partition<'_> {
     }
 }
 
+/// `sortInboxThreadsByReturn`'s timestamp: the latest of creation, unsettling, the latest run's
+/// request (its start while running) and its end.
+fn inbox_return_at(t: &Thread) -> i64 {
+    [t.unsettled_at_ms, t.turn_started_at_ms, t.completed_at_ms]
+        .into_iter()
+        .flatten()
+        .fold(t.created_at_ms, i64::max)
+}
+
 /// `resolveSettledThreadTimestamp`: when it settled, else its last activity.
 pub fn settled_at(t: &Thread) -> i64 {
     t.settled_at_ms.unwrap_or(t.updated_at_ms)
@@ -105,9 +112,10 @@ pub fn partition(threads: &[Thread], now_ms: i64) -> Partition<'_> {
     // `sortPinnedThreadsByOrderKey`: keyed threads by key, then keyless ones newest first by
     // creation. A drop writes these keys.
     p.pinned = sort_pinned_threads_by_order_key(&p.pinned);
-    // `sortActiveThreadsByOrderKey`: a thread's stored key, or for one nobody arranged an
-    // implied key from its anchor, newest first.
-    p.active = sort_active_threads_by_order_key(&p.active);
+    // The default sidebar has the Working shelf on, so Active is `sortInboxThreadsByReturn`
+    // (time order), not `sortActiveThreadsByOrderKey`; drops into Active don't reorder it
+    // (`active_time_ordered` in drag.rs).
+    newest_first(&mut p.active, inbox_return_at);
     // `sortWorkingThreadsBySend`: by the user's latest message.
     newest_first(&mut p.working, |t| t.updated_at_ms);
     p.snoozed
@@ -254,33 +262,27 @@ mod tests {
         assert_eq!(active, ["active", "asks", "woke"]);
     }
 
-    /// `sortInboxThreadsByReturn` "puts the thread that finished last on top, whatever its age"
-    /// is upstream's default Active order (the Working shelf is on). rt3c reads the Active order
-    /// keys a drop writes instead; for unarranged rows those keys come from creation, which the
-    /// fixture keeps equal to the last activity, so the sample and scenes keep upstream's order.
+    /// `sortInboxThreadsByReturn` "puts the thread that finished last on top, whatever its age".
     #[test]
-    fn active_reads_the_order_keys_a_drop_writes() {
+    fn inbox_puts_the_thread_that_finished_last_on_top() {
         let threads = vec![
             Thread {
-                active_order_key: Some("a1".into()),
+                created_at_ms: 1100,
+                ..thread("new", Idle)
+            },
+            Thread {
                 created_at_ms: 100,
-                ..thread("keyed-new", Idle)
+                completed_at_ms: Some(1200),
+                ..thread("old-finished-now", Idle)
             },
             Thread {
-                active_order_key: Some("a0".into()),
-                created_at_ms: 10,
-                ..thread("keyed-old", Idle)
-            },
-            // Unarranged rows take an implied key from creation, newest first.
-            Thread {
-                created_at_ms: 120,
-                ..thread("unarranged-new", Idle)
+                created_at_ms: 1130,
+                ..thread("reopened", Idle)
             },
         ];
         let p = partition(&threads, 0);
         let ids: Vec<_> = p.active.iter().map(|t| t.id.0.as_str()).collect();
-        // An unarranged Active row's implied key sits in a tier ahead of every arranged key.
-        assert_eq!(ids, ["unarranged-new", "keyed-old", "keyed-new"]);
+        assert_eq!(ids, ["old-finished-now", "reopened", "new"]);
     }
 
     /// `sortPinnedThreadsByOrderKey`: keyed rows by key, then keyless rows newest first.
