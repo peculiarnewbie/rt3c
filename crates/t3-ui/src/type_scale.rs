@@ -17,6 +17,9 @@ pub const SM_MEDIUM: TextStyle = TextStyle::new(14.0, 500.0).lh(20.0);
 pub const SM_MEDIUM_TIGHT: TextStyle = SM_MEDIUM.tracking(-0.35);
 /// `text-[13px] leading-[1.125rem]`: `Empty`'s compact description.
 pub const SM_TIGHT: TextStyle = TextStyle::new(13.0, 400.0).lh(18.0);
+/// `text-[13px] font-medium`: the thread details rows (`threadDetailsPanelStyles.ts`), on
+/// [`SM_TIGHT`]'s line box.
+pub const SM_TIGHT_MEDIUM: TextStyle = TextStyle::new(13.0, 500.0).lh(18.0);
 pub const BASE: TextStyle = TextStyle::new(16.0, 400.0).lh(24.0);
 /// `text-base font-semibold`.
 pub const BASE_SEMIBOLD: TextStyle = TextStyle::new(16.0, 600.0).lh(24.0);

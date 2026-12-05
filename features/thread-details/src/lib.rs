@@ -128,12 +128,11 @@ fn card(s: &AppState, p: &t3_ui::Palette) -> Option<El> {
     for (index, (group, rows)) in units.into_iter().enumerate() {
         if index > 0 {
             // A divider follows only a unit with content (`border-border/65`).
-            // TODO(t3-ui): `border-border/65` over the glass card; `card_edge` is the closest.
             content = content.child(
                 el().key(format!("thread-details/divider-{index}"))
                     .w_full()
                     .h(1.0)
-                    .fill(p.card_edge),
+                    .fill(p.details.divider),
             );
         }
         // `ThreadDetailsSection`: `px-2 pt-2 pb-2.5`. An ungrouped block brings its own.
@@ -160,8 +159,7 @@ fn card(s: &AppState, p: &t3_ui::Palette) -> Option<El> {
             .radius(16.0)
             .fill(p.dropdown_glass)
             // `dropdown-glass`: `1px solid color-mix(var(--contrast-foreground) 10%)`.
-            // TODO(t3-ui): the glass rim; `card_border` is the closest flattened token.
-            .border(1.0, p.card_border)
+            .border(1.0, p.glass.border)
             .border_layout()
             .clip_rounded(16.0)
             .child(

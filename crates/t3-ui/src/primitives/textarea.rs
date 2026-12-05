@@ -168,10 +168,11 @@ impl<'a> Textarea<'a> {
         let fill = p.input_32;
         let rings = p.field.on_fill;
 
+        // `border-input` over the field's own fill.
         let rest_border = if self.invalid {
             rings.invalid_border
         } else {
-            p.input
+            p.field.border
         };
         let focus_border = if self.invalid {
             rings.invalid_focus_border

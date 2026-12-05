@@ -1,6 +1,6 @@
 //! Translucent CSS colours flattened onto the one surface each sits on, grouped by the piece of
-//! UI that paints them: form fields, the `dropdown-glass` overlays, the composer, its model
-//! picker and chat Markdown. Each is the pixel Chromium paints for the upstream expression in its
+//! UI that paints them: form fields, the `dropdown-glass` overlays, the thread details card, the
+//! composer, its model picker and chat Markdown. Each is the pixel Chromium paints for the upstream expression in its
 //! doc comment (checked in `matches_chromium`), so it draws the same in Rune's linear blend.
 //!
 //! Tailwind's `x/N` is `color-mix(in oklab, x N%, transparent)`; the dark theme's `--muted`,
@@ -124,6 +124,20 @@ pub struct ModelPickerColors {
     pub new_fill: Color,
     /// The New badge's `border-update/35`, over [`Self::new_fill`].
     pub new_border: Color,
+}
+
+/// The thread details card (`ThreadDetailsCard.tsx`, `threadDetailsPanelStyles.ts`), on its
+/// `dropdown-glass` fill (the palette's `dropdown_glass`). Its rim is [`GlassColors::border`].
+#[derive(Clone, Copy, Debug)]
+pub struct DetailsColors {
+    /// The rows' label ink: `text-foreground/80` over the glass.
+    pub row_ink: Color,
+    /// A row, split half or select half under the pointer (or pressed, or its menu open):
+    /// `hover:!bg-black/[0.035]` in light, `dark:hover:!bg-white/[0.08]`, over the glass.
+    pub row_hover: Color,
+    /// The rule between sections and the split hairline in use: `border-border/65` over the
+    /// glass (`border` is `white/8%` in dark, so white at 5.2% there).
+    pub divider: Color,
 }
 
 /// `.chat-markdown` on one surface: the page (an assistant message) or the user bubble
@@ -275,6 +289,22 @@ pub(super) fn model_picker(dark: bool) -> ModelPickerColors {
             sub_provider: c("#9b9ba2"),
             new_fill: c("#dbe3f7"),
             new_border: c("#97afec"),
+        }
+    }
+}
+
+pub(super) fn details(dark: bool) -> DetailsColors {
+    if dark {
+        DetailsColors {
+            row_ink: c("#c6c6c6"),
+            row_hover: c("#212121"),
+            divider: c("#1b1b1b"),
+        }
+    } else {
+        DetailsColors {
+            row_ink: c("#464649"),
+            row_hover: c("#f6f6f6"),
+            divider: c("#ededef"),
         }
     }
 }

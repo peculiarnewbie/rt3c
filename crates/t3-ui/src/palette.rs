@@ -19,7 +19,7 @@ pub mod surfaces;
 
 pub use preview::{PreviewInk, ThemePreviewColors};
 pub use surfaces::{
-    ComposerColors, FieldColors, FieldRing, GlassColors, MarkdownColors, ModelPickerColors,
+    ComposerColors, DetailsColors, FieldColors, FieldRing, GlassColors, MarkdownColors, ModelPickerColors,
 };
 
 /// A project icon colour from `apps/web/src/projectIconColors.ts`: the text colour and the
@@ -184,6 +184,13 @@ pub struct Palette {
     pub field: FieldColors,
     /// What sits on [`Self::dropdown_glass`].
     pub glass: GlassColors,
+    /// The thread details card's rows and rules.
+    pub details: DetailsColors,
+    /// `--diff-addition-foreground`: `light-dark(emerald-700, emerald-400)`, the added-lines
+    /// count.
+    pub diff_addition_fg: Color,
+    /// `--diff-deletion-foreground`: `light-dark(red-700, red-400)`, the removed-lines count.
+    pub diff_deletion_fg: Color,
     /// The composer card and its buttons.
     pub composer: ComposerColors,
     /// The composer's model picker.
@@ -428,6 +435,9 @@ pub fn palette(dark: bool) -> Palette {
             warning_surface: c("#291900"),
             field: surfaces::field(true),
             glass: surfaces::glass(true),
+            details: surfaces::details(true),
+            diff_addition_fg: rune::oklch(0.765, 0.177, 163.223),
+            diff_deletion_fg: rune::oklch(0.704, 0.191, 22.216),
             composer: surfaces::composer(true),
             model_picker: surfaces::model_picker(true),
             markdown: surfaces::markdown(true, false),
@@ -519,6 +529,9 @@ pub fn palette(dark: bool) -> Palette {
             warning_surface: c("#fcf4e8"),
             field: surfaces::field(false),
             glass: surfaces::glass(false),
+            details: surfaces::details(false),
+            diff_addition_fg: rune::oklch(0.508, 0.118, 165.612),
+            diff_deletion_fg: rune::oklch(0.505, 0.213, 27.518),
             composer: surfaces::composer(false),
             model_picker: surfaces::model_picker(false),
             markdown: surfaces::markdown(false, false),

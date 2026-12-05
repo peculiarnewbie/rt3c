@@ -37,7 +37,8 @@ pub fn theme_preview_button(
                 .key(format!("settings-theme/{}/{mode}/ring", theme.id))
                 .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .radius(34.0)
-                .border(2.0, p.primary)
+                // `boxShadow: inset 0 0 0 2px var(--ring)`.
+                .border(2.0, p.ring)
                 .border_layout(),
         );
         let badge_icon = if appearance.dark() { &MOON } else { &SUN };
@@ -50,8 +51,7 @@ pub fn theme_preview_button(
             .border(1.0, p.border_70)
             .border_layout()
             .center();
-        // `--ring` has no palette token; the primary focus colour is the closest.
-        // TODO(t3-ui): a `--ring` palette token.
+        // `bg-background text-foreground`.
         badge = badge.child(icon(badge_icon, 12.0).color(p.fg));
         button = button.child(badge);
     }

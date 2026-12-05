@@ -167,11 +167,12 @@ fn focus_ring(p: &Palette, fill: Fill, invalid: bool) -> Color {
     }
 }
 
+/// `border-input`, or `has-aria-invalid:border-destructive/36`, over the field's own fill.
 fn rest_border(p: &Palette, invalid: bool) -> Color {
     if invalid {
         p.field.on_fill.invalid_border
     } else {
-        p.input
+        p.field.border
     }
 }
 
@@ -517,7 +518,8 @@ impl InputGroup {
             _ => 8.0,
         };
         let (border, frame_fill) = match self.variant {
-            InputGroupVariant::Default => (p.input, fill),
+            // `border-input` over its own `dark:bg-input/32`.
+            InputGroupVariant::Default => (p.field.border, fill),
             // `dropdown-glass`: the flattened popover glass with foreground at 10% as its border.
             InputGroupVariant::Popover => (p.glass.border, p.dropdown_glass),
             InputGroupVariant::Ghost => (Color::TRANSPARENT, Color::TRANSPARENT),
