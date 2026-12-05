@@ -969,7 +969,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "K-004",
       "title": "Thread details card and the chat header's panel layout controls",
       "tier": "strong",
