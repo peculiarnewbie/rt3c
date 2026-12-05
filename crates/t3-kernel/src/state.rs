@@ -53,6 +53,10 @@ pub struct AppState {
     /// `threadPanelVisibilityByThreadKey`); read it with [`AppState::thread_panel`] and change it
     /// with [`Intent::ToggleThreadPanel`] / [`Intent::SetThreadPanelOpen`].
     pub thread_panels: std::collections::HashMap<ThreadId, crate::ThreadPanelVisibility>,
+    /// The sidebar search field's text (upstream `threadSearchQuery`); set it with
+    /// [`Intent::SetSidebarSearch`]. Searching while [`crate::is_searching`]; list
+    /// [`crate::search_sidebar_threads`] with [`AppState::sidebar_search_content_matches`].
+    pub sidebar_search: String,
     pub slots: Slots,
     /// Intents queued by handlers this frame; the app runtime drains them in `poll`.
     pub intents: Vec<Intent>,
@@ -61,6 +65,15 @@ pub struct AppState {
 impl AppState {
     pub fn send(&mut self, intent: Intent) {
         self.intents.push(intent);
+    }
+
+    /// The server's message matches for the current sidebar search, or none while they are for
+    /// an older query (or none arrived).
+    pub fn sidebar_search_content_matches(&self) -> &[ThreadId] {
+        match &self.model.thread_search {
+            Some(found) if found.query == self.sidebar_search.trim() => &found.threads,
+            _ => &[],
+        }
     }
 
     pub fn selected_thread(&self) -> Option<&ThreadId> {

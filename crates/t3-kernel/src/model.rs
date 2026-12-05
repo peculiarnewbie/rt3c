@@ -8,8 +8,15 @@ mod approval_text;
 mod diff;
 mod diff_order;
 mod git_status;
+mod local_time;
+pub mod palette_search;
 mod model_search;
 mod provider;
+mod snooze;
+mod thread_actions;
+mod thread_drop;
+mod thread_order;
+mod thread_search;
 mod thought;
 mod thread_details;
 mod timeline;
@@ -21,6 +28,12 @@ pub use approval::*;
 pub use approval_text::*;
 pub use diff::*;
 pub use git_status::*;
+pub use local_time::*;
+pub use snooze::*;
+pub use thread_actions::*;
+pub use thread_drop::*;
+pub use thread_order::*;
+pub use thread_search::*;
 pub use thread_details::*;
 pub use diff_order::{diff_file_tree_positions, order_diff_files_for_review};
 pub use model_search::{SearchableModel, rank_model_search, score_model_search};
@@ -105,6 +118,24 @@ pub struct Thread {
     pub settled: bool,
     /// When it settled (`settledAt`), for the Settled shelf's order and time.
     pub settled_at_ms: Option<i64>,
+    /// When the user last un-settled it (`unsettledAt`); with [`Thread::created_at_ms`] it
+    /// anchors an unarranged thread in the Active order ([`active_thread_sort_key`]).
+    pub unsettled_at_ms: Option<i64>,
+    /// When it was created (`createdAt`).
+    pub created_at_ms: i64,
+    /// When the current snooze began (`snoozedAt`); a question asked after it wakes the thread.
+    pub snoozed_at_ms: Option<i64>,
+    /// Its place in the Pinned section (`pinOrderKey`); `None` sorts after keyed threads, newest
+    /// first. See [`sort_pinned_threads_by_order_key`].
+    pub pin_order_key: Option<String>,
+    /// Its place in the Active section (`activeOrderKey`); `None` takes an implied key from its
+    /// creation or un-settling. See [`sort_active_threads_by_order_key`].
+    pub active_order_key: Option<String>,
+    /// The latest run was interrupted or cancelled, so it can't be marked unread (upstream
+    /// `canMarkLatestRunUnread`).
+    pub latest_run_stopped: bool,
+    /// The id of the environment the thread runs in (`environmentId`), for thread links.
+    pub environment_id: String,
     /// The label of the environment the thread runs in (`environment.label` of its server).
     pub environment_label: String,
     /// The environment's machine kind (`EnvironmentMachineKind`): `server`, `cloud`, `linux`,
@@ -163,6 +194,22 @@ pub struct Model {
     pub available_editors: Vec<String>,
     /// Each project's scripts (`OrchestrationProjectShell.scripts`), by project.
     pub project_scripts: Vec<(ProjectId, Vec<ProjectScript>)>,
+    /// The user's time zone, for snooze times ([`resolve_snooze_presets`]). UTC in fixtures; the
+    /// shell fills the system zone when it connects to a server.
+    pub local_zone: LocalZone,
+    /// The server's message matches for the sidebar search (`orchestration.searchThreads`), for
+    /// the query they answer; `None` until one arrives. Pass `threads` to
+    /// [`search_sidebar_threads`] when `query` is still [`crate::AppState::sidebar_search`].
+    pub thread_search: Option<ThreadSearchResults>,
+}
+
+/// The server's answer to a sidebar message search.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ThreadSearchResults {
+    /// The query as sent (trimmed).
+    pub query: String,
+    /// Threads whose messages match, best first.
+    pub threads: Vec<ThreadId>,
 }
 
 impl Model {

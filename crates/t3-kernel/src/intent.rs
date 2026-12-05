@@ -80,4 +80,90 @@ pub enum Intent {
     /// Thread details → Changes: open the right panel on the thread's uncommitted or branch
     /// changes (upstream `openChangesFromThreadPanel`).
     OpenChanges(ThreadId),
+
+    // Thread actions: the sidebar row's hover controls and context menu, drag-to-reorder and
+    // the `thread.*` keys. Each is applied to `s.model` at once where upstream shows it at once
+    // (`apply_thread_action`), then sent to the server. Named after upstream's commands
+    // (`useThreadActions.ts`); the server command each sends is on its variant.
+    /// Pin thread (`thread.pin`). `order_key: None` places it at the top of the Pinned section
+    /// (the shell picks the key, as upstream's `topOfPinnedRunOrderKey`); a drop passes the key
+    /// its plan chose. Pinning also wakes and un-settles it.
+    PinThread {
+        thread: ThreadId,
+        order_key: Option<String>,
+    },
+    /// Unpin thread (`thread.unpin`).
+    UnpinThread(ThreadId),
+    /// Settle thread (`thread.settle`): moves it to the Settled shelf; also unpins and wakes it.
+    /// A thread that runs or waits on the user shows as settled only once the server accepts.
+    SettleThread(ThreadId),
+    /// Un-settle thread (`thread.unsettle`, reason `user`): back to the inbox, and auto-settle
+    /// leaves it alone until it does something.
+    UnsettleThread(ThreadId),
+    /// Snooze until `until_ms` (`thread.snooze`); take it from a [`crate::SnoozePreset`]
+    /// (`snoozed_until_ms`) or [`crate::resolve_custom_snooze`]. Ignored when
+    /// [`crate::can_snooze`] says no; a past time is sent but not shown.
+    SnoozeThread { thread: ThreadId, until_ms: i64 },
+    /// Wake thread (`thread.unsnooze`, reason `user`).
+    UnsnoozeThread(ThreadId),
+    /// Rename thread (`thread.metadata.update` with `title`): trimmed; an empty or unchanged
+    /// title does nothing (upstream warns "Thread title cannot be empty").
+    RenameThread { thread: ThreadId, title: String },
+    /// Regenerate title (`thread.metadata.update` with `regenerateTitle: true`).
+    RegenerateThreadTitle(ThreadId),
+    /// Mark unread (`thread.mark-unread`): only for a finished run that wasn't stopped
+    /// ([`crate::can_mark_thread_unread`]).
+    MarkThreadUnread(ThreadId),
+    /// Archive thread (`thread.archive`): leaves the sidebar; the open thread goes Home. Refused
+    /// while it runs ([`crate::can_archive_thread`]).
+    ArchiveThread(ThreadId),
+    /// Delete (`thread.delete`). Upstream asks first by default (`confirmThreadDelete`): show
+    /// the confirmation, then send this.
+    DeleteThread(ThreadId),
+    /// A new place in the Pinned section (`thread.pin.reorder`); from
+    /// [`crate::ThreadDropPlan::intents`].
+    ReorderPinnedThread { thread: ThreadId, order_key: String },
+    /// A new place in the Active section (`thread.active.reorder`); from
+    /// [`crate::ThreadDropPlan::intents`].
+    ReorderActiveThread { thread: ThreadId, order_key: String },
+    /// Copy → Path: the thread's worktree, else its project's folder. No server command.
+    CopyThreadPath(ThreadId),
+    /// Copy → Branch. No server command.
+    CopyThreadBranch(ThreadId),
+    /// Copy → Thread, and the `thread.copyReference` key: a link that opens the thread from
+    /// anywhere ([`crate::thread_reference_link`]). No server command.
+    CopyThreadReference(ThreadId),
+    /// Copy → Thread ID. No server command.
+    CopyThreadId(ThreadId),
+    /// The sidebar search field's text; `""` clears it. Sets
+    /// [`crate::AppState::sidebar_search`] and asks the server for message matches
+    /// (`orchestration.searchThreads`, into [`crate::Model::thread_search`]).
+    SetSidebarSearch(String),
+}
+
+impl Intent {
+    /// The thread a thread action acts on (`None` for every other intent).
+    pub fn thread_action_target(&self) -> Option<&ThreadId> {
+        use Intent::*;
+        match self {
+            PinThread { thread, .. }
+            | SnoozeThread { thread, .. }
+            | RenameThread { thread, .. }
+            | ReorderPinnedThread { thread, .. }
+            | ReorderActiveThread { thread, .. } => Some(thread),
+            UnpinThread(thread)
+            | SettleThread(thread)
+            | UnsettleThread(thread)
+            | UnsnoozeThread(thread)
+            | RegenerateThreadTitle(thread)
+            | MarkThreadUnread(thread)
+            | ArchiveThread(thread)
+            | DeleteThread(thread)
+            | CopyThreadPath(thread)
+            | CopyThreadBranch(thread)
+            | CopyThreadReference(thread)
+            | CopyThreadId(thread) => Some(thread),
+            _ => None,
+        }
+    }
 }
