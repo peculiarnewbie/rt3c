@@ -9,7 +9,6 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use crate::palette::over;
 use crate::{Palette, type_scale};
 use rune::{
     Align, Color, El, HasPopup, Icon, Key, KeyEvent, Mods, Side, Tx, el, icon, row, spacer, text,
@@ -220,7 +219,7 @@ impl<S: 'static> MenuItem<S> {
                 .gap(if switch { 16.0 } else { 8.0 })
                 .radius(4.0);
             if self.kind == Kind::Radio && self.checked {
-                r.fill(over(p.popover, p.fg, 0.08))
+                r.fill(p.glass.checked)
             } else {
                 r
             }
@@ -419,10 +418,9 @@ fn plain(ev: &KeyEvent) -> bool {
     ev.mods == Mods::default()
 }
 
-/// `data-highlighted:bg-accent` painted on the popover: light `--accent` is zinc-100, dark is
-/// white at 4%, so flatten the foreground 4% onto the popover as Chromium paints it.
+/// `data-highlighted:bg-accent` on the menu's glass.
 fn accent(p: &Palette) -> Color {
-    over(p.popover, p.fg, 0.04)
+    p.glass.highlight
 }
 
 /// A `MenuSeparator`: `mx-2 my-1 h-px bg-border`, flattened over the popover card.

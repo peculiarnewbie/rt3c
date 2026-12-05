@@ -8,7 +8,6 @@
 
 use rune::{Color, El, row, text};
 use t3_kernel::{AppState, ThreadId};
-use t3_ui::palette::over;
 use t3_ui::primitives::badge::{BadgeVariant, badge};
 use t3_ui::{palette, type_scale};
 
@@ -19,9 +18,8 @@ pub const ANCHOR: &str = "composer/model-picker-trigger";
 
 pub fn trigger(s: &AppState, thread: &ThreadId) -> El {
     let p = palette(s.dark);
-    let surface = crate::surface(&p);
     // `hover:bg-accent` / `data-popup-open:bg-accent`, flattened onto the composer's glass.
-    let accent = over(surface, p.fg, 0.04);
+    let accent = p.composer.hover;
     let open = s.slots.get::<State>().is_some_and(|state| state.is_open());
     let selected = s.model.selected_model(Some(thread));
     let name = selected
@@ -34,7 +32,8 @@ pub fn trigger(s: &AppState, thread: &ThreadId) -> El {
     if unavailable {
         label.push_str(" (Unavailable)");
     }
-    let ink = if open { p.fg } else { over(surface, p.fg, 0.8) };
+    // `text-foreground/80`, `hover:text-foreground`.
+    let ink = if open { p.fg } else { p.composer.trigger_ink };
     let id = thread.clone();
     let tab = rows::default_tab(s, &id);
     let mut trigger = row()

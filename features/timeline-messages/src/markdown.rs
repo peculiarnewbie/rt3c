@@ -12,7 +12,8 @@
 use rune::{Color, El, Icon, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{CodeFrame, Markdown, MarkdownStyle};
 use t3_kernel::AppState;
-use t3_ui::{Palette, palette::over, type_scale};
+use t3_ui::palette::MarkdownColors;
+use t3_ui::{Palette, type_scale};
 
 use t3_ui::icons;
 use crate::MarkdownState;
@@ -45,17 +46,6 @@ fn heading(style: TextStyle, line_height: f32) -> TextStyle {
     style.lh(line_height)
 }
 
-/// The surface a code card sits on: `bg-secondary` in light, `dark:bg-input/32` with no border
-/// in dark. `input/32` is white at 11% times 32% composited over the message's own surface, so a
-/// code block in a user bubble is lighter than the bubble, as the browser paints it.
-fn code_surface(p: &Palette, dark: bool, surface: Color) -> (Color, Color) {
-    if dark {
-        (over(surface, p.primary_fg, 0.11 * 0.32), Color::TRANSPARENT)
-    } else {
-        (p.secondary, over(p.bg, p.border, 0.7))
-    }
-}
-
 /// One message's Markdown body, `width` points wide inside its row or bubble.
 pub(crate) fn body(
     s: &AppState,
@@ -66,18 +56,19 @@ pub(crate) fn body(
     is_user: bool,
 ) -> El {
     let dark = s.dark;
-    let surface = if is_user { p.message } else { p.bg };
+    // The tints flattened onto the message's surface: the page, or the user bubble. A code card
+    // is `bg-secondary` in light and `dark:bg-input/32` with no border in dark, so in a user
+    // bubble it is lighter than the bubble, as the browser paints it.
+    let colors = if is_user { p.message_markdown } else { p.markdown };
     // `text-foreground/[calc(90%+contrast-boost/10)]` at the default boost; the user bubble's
     // `text-message-foreground` is the plain foreground.
     let ink = if is_user { p.fg } else { p.fg.alpha(0.9) };
-    let (code_fill, code_border) = code_surface(p, dark, surface);
-    let header_ink = over(code_fill, p.fg, 0.72);
     let unwrapped = s
         .slots
         .get::<MarkdownState>()
         .map(|state| state.unwrapped.clone())
         .unwrap_or_default();
-    let style = chat_markdown_style(p, dark, surface, ink, width);
+    let style = chat_markdown_style(p, dark, &colors, ink, width);
     let id = id.to_owned();
     let wrap_key = (id.clone(), unwrapped.clone());
     let frame_id = id.clone();
@@ -100,11 +91,8 @@ pub(crate) fn body(
         .code_frame(move |card, frame| {
             code_card(
                 &frame_palette,
-                dark,
                 frame_id.clone(),
-                code_fill,
-                code_border,
-                header_ink,
+                &colors,
                 card,
                 frame,
             )
@@ -122,14 +110,14 @@ pub(crate) fn code_key(message: &str, index: usize) -> String {
 fn chat_markdown_style(
     p: &Palette,
     dark: bool,
-    surface: Color,
+    colors: &MarkdownColors,
     ink: Color,
     width: f32,
 ) -> MarkdownStyle {
     let link = p.info_fg;
-    let table_rule = over(surface, p.border, 0.6);
+    let table_rule = colors.table_rule;
     // `blockquote { border-inline-start: 2px solid color-mix(in srgb, currentcolor 35%, transparent) }`.
-    let quote_rule = over(surface, p.fg, 0.35 * ink.a);
+    let quote_rule = colors.quote_rule;
     // `hr` takes `currentcolor` in light and `--contrast-muted-foreground` in dark.
     let rule = if dark { p.muted_fg } else { ink };
 
@@ -158,7 +146,7 @@ fn chat_markdown_style(
         .strong_weight(700.0)
         .inline_code_font(0.85, 400.0)
         .inline_code_pad(4.2)
-        .inline_code_bg(over(surface, p.fg, 0.10))
+        .inline_code_bg(colors.inline_code)
         .inline_code_text(p.fg)
         // `ul` is `disc`, `ul ul` `circle`, `ul ul ul` `square`, 1.25rem in and 0.25rem between
         // items. `.chat-markdown ol ol` and `ol ol ol` can't swap Rune's decimal markers.
@@ -198,8 +186,8 @@ fn chat_markdown_style(
         .table_margin(BLOCK_GAP, BLOCK_GAP)
         .table_min_column(0.0)
         .table_scroll_bar(
-            over(surface, p.muted_fg, 0.6),
-            over(surface, p.muted_fg, 0.8),
+            colors.scroll_thumb,
+            colors.scroll_thumb_hover,
         )
         // Task boxes are the browser's checkbox in the web app, at its default size.
         .task_checkbox(
@@ -218,11 +206,8 @@ fn chat_markdown_style(
 /// `MarkdownCodeBlockFrame`: the surface, its language header and the highlighted pre.
 fn code_card(
     p: &Palette,
-    dark: bool,
     message: String,
-    fill: Color,
-    border: Color,
-    header_ink: Color,
+    colors: &MarkdownColors,
     card: El,
     frame: &CodeFrame<'_>,
 ) -> El {
@@ -237,7 +222,7 @@ fn code_card(
     let toggle_key = key.clone();
     let toggle_wrapped = wrapped;
     let code = trimmed_code(frame.source);
-    let wrap_button = code_button(p, dark, fill, &icons::WRAP_TEXT, wrap_label, wrapped)
+    let wrap_button = code_button(p, colors, &icons::WRAP_TEXT, wrap_label, wrapped)
         .key("wrap")
         .on_press(move |s: &mut AppState| {
             let unwrapped = &mut s.slots.get_mut::<MarkdownState>().unwrapped;
@@ -249,7 +234,7 @@ fn code_card(
                 _ => {}
             }
         });
-    let copy_button = code_button(p, dark, fill, &icons::COPY, "Copy code", false)
+    let copy_button = code_button(p, colors, &icons::COPY, "Copy code", false)
         .key("copy")
         .on_press_tx(move |_: &mut AppState, tx: &mut Tx| tx.copy(code.clone()));
 
@@ -259,8 +244,8 @@ fn code_card(
         .min_w(0.0)
         .radius(CODE_RADIUS)
         .clip_rounded(CODE_RADIUS)
-        .fill(fill)
-        .border(1.0, border)
+        .fill(colors.code_fill)
+        .border(1.0, colors.code_border)
         .child(
             row()
                 .key("code-header")
@@ -274,7 +259,7 @@ fn code_card(
                 .child(
                     text(language)
                         .font(header_font())
-                        .color(header_ink)
+                        .color(colors.code_header)
                         .grow(1.0)
                         .truncate(),
                 )
@@ -287,28 +272,18 @@ fn code_card(
 /// `.chat-markdown-codeblock` buttons: `ghost-muted` at rest, `secondary` while the wrap is on.
 fn code_button(
     p: &Palette,
-    dark: bool,
-    surface: Color,
+    colors: &MarkdownColors,
     glyph: &'static Icon,
     label: &str,
     active: bool,
 ) -> El {
-    // Both variants are translucent white in the dark theme; flatten them over the code card.
+    // Both variants are translucent white in the dark theme, flattened over the code card.
     let (fill, ink) = if active {
-        let fill = if dark {
-            over(surface, p.primary_fg, 0.03)
-        } else {
-            p.secondary
-        };
-        (fill, p.secondary_fg)
+        (colors.code_button_active, p.secondary_fg)
     } else {
         (Color::TRANSPARENT, p.muted_fg)
     };
-    let hover = if dark {
-        over(surface, p.primary_fg, 0.04)
-    } else {
-        p.accent
-    };
+    let hover = colors.code_button_hover;
     el()
         .role("button")
         .label(label)

@@ -9,7 +9,7 @@
 //! default 30 px line box in a 32 px frame (14 px text), compact 28 px in 30 (12 px), sm 26 px in
 //! 28, lg 34 px in 36. Shapes: `rounded-lg` (8 px) except compact's `rounded-md` (6 px).
 
-use crate::palette::over;
+use crate::palette::FieldRing;
 use crate::primitives::kbd::{KbdVariant, kbd};
 use crate::{Palette, type_scale};
 use rune::{
@@ -132,29 +132,44 @@ fn drop_shadow(p: &Palette) -> Shadow {
     }
 }
 
-fn invalid_ring_alpha(p: &Palette) -> f32 {
-    if p.dark { 0.24 } else { 0.16 }
+/// The frame's tints over `fill`: the field's own (`input_32`), or the page for a ghost group
+/// while focused.
+fn rings(p: &Palette, fill: Fill) -> FieldRing {
+    match fill {
+        Fill::Field => p.field.on_fill,
+        Fill::Page => p.field.on_bg,
+    }
 }
 
-fn focus_border(p: &Palette, fill: Color, invalid: bool) -> Color {
+/// Which surface the frame's focus and invalid tints sit on.
+#[derive(Clone, Copy)]
+enum Fill {
+    /// The field's own fill (`bg-background` / `dark:bg-input/32`).
+    Field,
+    /// `bg-background`: a ghost `InputGroup` while focused.
+    Page,
+}
+
+fn focus_border(p: &Palette, fill: Fill, invalid: bool) -> Color {
     if invalid {
-        over(fill, p.destructive, 0.64)
+        rings(p, fill).invalid_focus_border
     } else {
         ring(p)
     }
 }
 
-fn focus_ring(p: &Palette, fill: Color, invalid: bool) -> Color {
+fn focus_ring(p: &Palette, fill: Fill, invalid: bool) -> Color {
+    let rings = rings(p, fill);
     if invalid {
-        over(fill, p.destructive, invalid_ring_alpha(p))
+        rings.invalid_focus_ring
     } else {
-        over(fill, ring(p), 0.24)
+        rings.focus_ring
     }
 }
 
-fn rest_border(p: &Palette, fill: Color, invalid: bool) -> Color {
+fn rest_border(p: &Palette, invalid: bool) -> Color {
     if invalid {
-        over(fill, p.destructive, 0.36)
+        p.field.on_fill.invalid_border
     } else {
         p.input
     }
@@ -319,7 +334,7 @@ impl Input {
         let p = self.palette;
         let m = metrics(self.size, self.font);
         let fill = field_fill(&p);
-        let border = rest_border(&p, fill, self.invalid);
+        let border = rest_border(&p, self.invalid);
         let field = self.editor(
             self.pad_start.unwrap_or(m.pad),
             self.pad_end.unwrap_or(m.pad),
@@ -339,8 +354,8 @@ impl Input {
             .fill(fill)
             .border(1.0, border)
             .border_layout()
-            .focus_within_ring(2.0, -3.0, focus_ring(&p, fill, self.invalid))
-            .focus_border(focus_border(&p, fill, self.invalid))
+            .focus_within_ring(2.0, -3.0, focus_ring(&p, Fill::Field, self.invalid))
+            .focus_border(focus_border(&p, Fill::Field, self.invalid))
             .focus_within_flat()
             .child(field);
 
@@ -504,7 +519,7 @@ impl InputGroup {
         let (border, frame_fill) = match self.variant {
             InputGroupVariant::Default => (p.input, fill),
             // `dropdown-glass`: the flattened popover glass with foreground at 10% as its border.
-            InputGroupVariant::Popover => (over(p.popover, p.fg, 0.10), p.dropdown_glass),
+            InputGroupVariant::Popover => (p.glass.border, p.dropdown_glass),
             InputGroupVariant::Ghost => (Color::TRANSPARENT, Color::TRANSPARENT),
         };
 
@@ -524,8 +539,8 @@ impl InputGroup {
         match self.variant {
             InputGroupVariant::Default => {
                 frame = frame
-                    .focus_within_ring(2.0, -3.0, focus_ring(&p, fill, invalid))
-                    .focus_border(focus_border(&p, fill, invalid))
+                    .focus_within_ring(2.0, -3.0, focus_ring(&p, Fill::Field, invalid))
+                    .focus_border(focus_border(&p, Fill::Field, invalid))
                     .focus_within_flat();
                 if !disabled {
                     frame = frame
@@ -535,16 +550,14 @@ impl InputGroup {
             }
             InputGroupVariant::Popover => {
                 // `has-[input:focus-visible]:ring-0`: only the border changes, to 18% foreground.
-                frame = frame
-                    .focus_border(over(p.popover, p.fg, 0.18))
-                    .focus_within_flat();
+                frame = frame.focus_border(p.glass.focus_border).focus_within_flat();
             }
             InputGroupVariant::Ghost => {
                 frame = frame
                     .focus_fill(p.bg)
-                    .focus_within_ring(2.0, -3.0, focus_ring(&p, p.bg, invalid))
-                    .focus_border(focus_border(&p, p.bg, invalid))
-                    .hover_fill(over(p.bg, p.muted, 0.40));
+                    .focus_within_ring(2.0, -3.0, focus_ring(&p, Fill::Page, invalid))
+                    .focus_border(focus_border(&p, Fill::Page, invalid))
+                    .hover_fill(p.field.ghost_hover);
             }
         }
 
@@ -618,9 +631,8 @@ fn narrow_cell(p: &Palette, caption: &'static str, el: El) -> El {
 /// Paint upstream's focus look onto an already-built frame for the still gallery: the border
 /// becomes `--ring` and a 2 px inset ring sits inside it (the 3 px CSS ring includes the border).
 fn forced_focus(p: &Palette, el: El, invalid: bool) -> El {
-    let fill = field_fill(p);
-    el.border(1.0, focus_border(p, fill, invalid))
-        .outline(2.0, -3.0, focus_ring(p, fill, invalid))
+    el.border(1.0, focus_border(p, Fill::Field, invalid))
+        .outline(2.0, -3.0, focus_ring(p, Fill::Field, invalid))
 }
 
 /// Every variant and state, for the `ui-gallery` scenes.

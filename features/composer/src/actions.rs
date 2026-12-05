@@ -8,32 +8,25 @@
 //! Upstream's click-to-stop pending phase (`Stopping`, a 10 s timeout, a landed-click guard) waits
 //! on a server acknowledgement this client cannot receive yet; Stop here always sends `StopTurn`.
 
-use rune::{Color, El, Icon, Shadow, icon};
+use rune::{El, Icon, Shadow, icon};
 use t3_kernel::{AppState, Intent, Thread};
 use t3_ui::Palette;
-use t3_ui::palette::over;
 
 const BUTTON: f32 = 32.0;
 
-pub(super) fn primary(
-    thread: &Thread,
-    has_content: bool,
-    running: bool,
-    p: &Palette,
-    surface: Color,
-) -> El {
+pub(super) fn primary(thread: &Thread, has_content: bool, running: bool, p: &Palette) -> El {
     if running && !has_content {
-        stop(thread, p, surface)
+        stop(thread, p)
     } else {
-        send(thread, has_content, running, p, surface)
+        send(thread, has_content, running, p)
     }
 }
 
 /// `StopGenerationButton`: `size-8 rounded-full bg-destructive/90 text-white shadow-xs
 /// shadow-destructive/24 inset-shadow-control-highlight`.
-fn stop(thread: &Thread, p: &Palette, surface: Color) -> El {
+fn stop(thread: &Thread, p: &Palette) -> El {
     let id = thread.id.clone();
-    let fill = over(surface, p.destructive, 0.9);
+    let fill = p.composer.stop;
     rune::el()
         .key("composer/stop")
         .role("button")
@@ -45,12 +38,11 @@ fn stop(thread: &Thread, p: &Palette, surface: Color) -> El {
         .center()
         .radius(BUTTON / 2.0)
         .fill(fill)
-        .shadow(1.0, 2.0, over(p.bg, p.destructive, 0.24))
+        .shadow(1.0, 2.0, p.composer.stop_shadow)
         .box_shadow(Shadow {
             y: 1.0,
             // `inset-shadow-control-highlight`: white at 16%.
-            // TODO(t3-ui): a `--control-highlight` palette token.
-            color: over(fill, p.primary_fg, 0.16),
+            color: p.composer.stop_highlight,
             inset: true,
             ..Shadow::default()
         })
@@ -66,7 +58,7 @@ fn stop(thread: &Thread, p: &Palette, surface: Color) -> El {
 
 /// The round submit button: `h-9 w-9 sm:h-8 sm:w-8 rounded-full`, `bg-message-action` (the
 /// palette's `primary`), disabled as `bg-foreground/12 text-muted-foreground`.
-fn send(thread: &Thread, has_content: bool, running: bool, p: &Palette, surface: Color) -> El {
+fn send(thread: &Thread, has_content: bool, running: bool, p: &Palette) -> El {
     let id = thread.id.clone();
     let steer = running && has_content;
     let label = if steer {
@@ -86,7 +78,7 @@ fn send(thread: &Thread, has_content: bool, running: bool, p: &Palette, surface:
     let (fill, ink) = if has_content {
         (p.primary, p.primary_fg)
     } else {
-        (over(surface, p.fg, 0.12), p.muted_fg)
+        (p.composer.send_disabled, p.muted_fg)
     };
     button = button.fill(fill).child(
         icon(mark(steer), if steer { 16.0 } else { 14.0 })
@@ -96,18 +88,16 @@ fn send(thread: &Thread, has_content: bool, running: bool, p: &Palette, surface:
     if has_content {
         button = button
             .focusable(true)
-            .shadow(1.0, 2.0, over(p.bg, p.primary, 0.24))
+            .shadow(1.0, 2.0, p.composer.send_shadow)
             .box_shadow(Shadow {
                 y: 1.0,
                 // `inset-shadow-control-highlight`: white at 16%.
-                // TODO(t3-ui): a `--control-highlight` palette token.
-                color: over(fill, p.primary_fg, 0.16),
+                color: p.composer.send_highlight,
                 inset: true,
                 ..Shadow::default()
             })
             // `hover:bg-message-action-hover`: primary mixed with 10% background.
-            // TODO(t3-ui): a `--message-action-hover` palette token; the closest is `primary`.
-            .hover_fill(p.primary)
+            .hover_fill(p.composer.send_hover)
             .on_press(move |s: &mut AppState| crate::submit(s, &id));
     } else {
         button = button.focusable(false).disabled(true);

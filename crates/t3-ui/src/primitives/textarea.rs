@@ -13,7 +13,6 @@
 //! The web app is always above Tailwind's `sm:` breakpoint on desktop, so this uses `text-sm`
 //! and the `sm:` metrics; the `max-sm:min-h-*` variants are not ported.
 
-use crate::palette::over;
 use crate::{Palette, type_scale};
 use rune::{El, Shadow, TextEdit, TextStyle, auto_grow, col, text_input};
 
@@ -166,24 +165,24 @@ impl<'a> Textarea<'a> {
     pub fn build(self, p: &Palette) -> El {
         // Upstream is `bg-background` in light and `dark:bg-input/32`, which the palette
         // flattens for both themes (`input_32` is the page itself in light).
-        let dark = p.dark;
         let fill = p.input_32;
+        let rings = p.field.on_fill;
 
         let rest_border = if self.invalid {
-            over(fill, p.destructive, 0.36)
+            rings.invalid_border
         } else {
             p.input
         };
         let focus_border = if self.invalid {
-            over(fill, p.destructive, 0.64)
+            rings.invalid_focus_border
         } else {
             p.ring
         };
         // `ring-ring/24`, or `ring-destructive/16` (`/24` in dark) when invalid.
         let ring = if self.invalid {
-            over(fill, p.destructive, if dark { 0.24 } else { 0.16 })
+            rings.invalid_focus_ring
         } else {
-            over(fill, p.ring, 0.24)
+            rings.focus_ring
         };
         let show_focus = self.focused && !self.disabled;
         let border = if show_focus { focus_border } else { rest_border };
@@ -191,7 +190,7 @@ impl<'a> Textarea<'a> {
         // Tailwind's preflight draws a textarea's placeholder in `currentColor` at 50%, and
         // upstream's `Textarea` does not override it with `placeholder:text-placeholder` the way
         // `Input` does. Flattened over the field so it paints the same in Rune's linear blend.
-        let placeholder_ink = over(fill, p.fg, 0.5);
+        let placeholder_ink = p.field.placeholder;
 
         let m = self.size.metrics();
         let min_h = match self.rows {
@@ -237,7 +236,7 @@ impl<'a> Textarea<'a> {
             shell = shell
                 .shadow(1.0, 2.0, p.shadow_xs)
                 .box_shadow(Shadow {
-                    y: if dark { -1.0 } else { 1.0 },
+                    y: if p.dark { -1.0 } else { 1.0 },
                     color: p.control_edge,
                     inset: true,
                     ..Shadow::default()

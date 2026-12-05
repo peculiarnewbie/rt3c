@@ -2,7 +2,6 @@
 //! Upstream `dialog.tsx` / `alert-dialog.tsx`.
 
 use super::{GAP, Kind, PAD, RADIUS};
-use crate::palette::over;
 use crate::primitives::{ButtonVariant, button};
 use crate::{Palette, type_scale};
 use rune::{El, Icon, ScrollSpec, col, el, icon, row, text};
@@ -130,7 +129,7 @@ fn footer_for(
     footer = match (variant, kind) {
         (FooterVariant::Default, _) => footer
             .py(16.0)
-            .fill(over(p.bg, p.muted, 0.72))
+            .fill(p.dialog_footer)
             .border_sides([1.0, 0.0, 0.0, 0.0], p.border)
             .border_layout(),
         (FooterVariant::Bare, Kind::Alert) => footer.pb(24.0),

@@ -135,6 +135,221 @@ fn matches_chromium() {
     for (got, want) in cases.into_iter().chain(light) {
         assert_eq!(hex(got), want);
     }
+    // `Palette::field`, `glass`, `composer`, `model_picker` and the Markdown tints: each
+    // upstream expression drawn over the surface its doc comment names.
+    let tints = |p: &Palette| {
+        let (f, g, k, m) = (p.field, p.glass, p.composer, p.model_picker);
+        let mut v: Vec<(String, Color)> = [
+            ("dialog_footer", p.dialog_footer),
+            ("warning_surface", p.warning_surface),
+            ("field.on_fill.focus_ring", f.on_fill.focus_ring),
+            ("field.on_fill.invalid_border", f.on_fill.invalid_border),
+            (
+                "field.on_fill.invalid_focus_border",
+                f.on_fill.invalid_focus_border,
+            ),
+            (
+                "field.on_fill.invalid_focus_ring",
+                f.on_fill.invalid_focus_ring,
+            ),
+            ("field.on_bg.focus_ring", f.on_bg.focus_ring),
+            ("field.on_bg.invalid_border", f.on_bg.invalid_border),
+            (
+                "field.on_bg.invalid_focus_border",
+                f.on_bg.invalid_focus_border,
+            ),
+            ("field.on_bg.invalid_focus_ring", f.on_bg.invalid_focus_ring),
+            ("field.border", f.border),
+            ("field.placeholder", f.placeholder),
+            ("field.ghost_hover", f.ghost_hover),
+            ("glass.border", g.border),
+            ("glass.highlight", g.highlight),
+            ("glass.checked", g.checked),
+            ("glass.focus_border", g.focus_border),
+            ("glass.toast_close", g.toast_close),
+            ("glass.toast_close_border", g.toast_close_border),
+            ("composer.surface", k.surface),
+            ("composer.outline", k.outline),
+            ("composer.hover", k.hover),
+            ("composer.trigger_ink", k.trigger_ink),
+            ("composer.send_disabled", k.send_disabled),
+            ("composer.send_hover", k.send_hover),
+            ("composer.send_highlight", k.send_highlight),
+            ("composer.stop", k.stop),
+            ("composer.stop_highlight", k.stop_highlight),
+            ("model_picker.rail", m.rail),
+            ("model_picker.rail_hover", m.rail_hover),
+            ("model_picker.rail_divider", m.rail_divider),
+            ("model_picker.list", m.list),
+            ("model_picker.list_border", m.list_border),
+            ("model_picker.row_hover", m.row_hover),
+            ("model_picker.star_hover", m.star_hover),
+            ("model_picker.sub_provider", m.sub_provider),
+            ("model_picker.new_fill", m.new_fill),
+            ("model_picker.new_border", m.new_border),
+        ]
+        .into_iter()
+        .map(|(name, color)| (name.to_owned(), color))
+        .collect();
+        if p.dark {
+            v.push(("composer.highlight".to_owned(), k.highlight));
+        }
+        for (name, md) in [
+            ("markdown", p.markdown),
+            ("message_markdown", p.message_markdown),
+        ] {
+            let mut fields = vec![
+                ("code_fill", md.code_fill),
+                ("code_header", md.code_header),
+                ("code_button_active", md.code_button_active),
+                ("code_button_hover", md.code_button_hover),
+                ("table_rule", md.table_rule),
+                ("quote_rule", md.quote_rule),
+                ("inline_code", md.inline_code),
+                ("scroll_thumb", md.scroll_thumb),
+                ("scroll_thumb_hover", md.scroll_thumb_hover),
+            ];
+            if !p.dark {
+                fields.push(("code_border", md.code_border));
+            }
+            v.extend(
+                fields
+                    .into_iter()
+                    .map(|(field, color)| (format!("{name}.{field}"), color)),
+            );
+        }
+        v
+    };
+    let dark_tints = [
+        ("dialog_footer", "#060606"),
+        ("warning_surface", "#291900"),
+        ("field.on_fill.focus_ring", "#122040"),
+        ("field.on_fill.invalid_border", "#601c20"),
+        ("field.on_fill.invalid_focus_border", "#a32d32"),
+        ("field.on_fill.invalid_focus_ring", "#421618"),
+        ("field.on_bg.focus_ring", "#0c1a3a"),
+        ("field.on_bg.invalid_border", "#5b171b"),
+        ("field.on_bg.invalid_focus_border", "#a02a2f"),
+        ("field.on_bg.invalid_focus_ring", "#3c1012"),
+        ("field.border", "#242424"),
+        ("field.placeholder", "#7f7f7f"),
+        ("field.ghost_hover", "#030303"),
+        ("glass.border", "#252525"),
+        ("glass.highlight", "#171717"),
+        ("glass.checked", "#1f1f1f"),
+        ("glass.focus_border", "#373737"),
+        ("glass.toast_close", "#111111"),
+        ("glass.toast_close_border", "#1c1c1c"),
+        ("composer.surface", "#0e0e0e"),
+        ("composer.outline", "#1a1a1a"),
+        ("composer.hover", "#171717"),
+        ("composer.trigger_ink", "#c6c6c6"),
+        ("composer.send_disabled", "#2a2a2a"),
+        ("composer.send_hover", "#2f60d9"),
+        ("composer.send_highlight", "#5482f3"),
+        ("composer.stop", "#e33c44"),
+        ("composer.stop_highlight", "#e75b62"),
+        ("model_picker.rail", "#101010"),
+        ("model_picker.rail_hover", "#272727"),
+        ("model_picker.rail_divider", "#1d1d1d"),
+        ("model_picker.list", "#111111"),
+        ("model_picker.list_border", "#1e1e1e"),
+        ("model_picker.row_hover", "#252525"),
+        ("model_picker.star_hover", "#1a1a1a"),
+        ("model_picker.sub_provider", "#767676"),
+        ("model_picker.new_fill", "#161e32"),
+        ("model_picker.new_border", "#203874"),
+        ("composer.highlight", "#151515"),
+        ("markdown.code_fill", "#090909"),
+        ("markdown.code_header", "#b3b3b3"),
+        ("markdown.code_button_active", "#101010"),
+        ("markdown.code_button_hover", "#121212"),
+        ("markdown.table_rule", "#0c0c0c"),
+        ("markdown.quote_rule", "#4d4d4d"),
+        ("markdown.inline_code", "#191919"),
+        ("markdown.scroll_thumb", "#616161"),
+        ("markdown.scroll_thumb_hover", "#818181"),
+        ("message_markdown.code_fill", "#262626"),
+        ("message_markdown.code_header", "#bbbbbb"),
+        ("message_markdown.code_button_active", "#2c2c2c"),
+        ("message_markdown.code_button_hover", "#2e2e2e"),
+        ("message_markdown.table_rule", "#282828"),
+        ("message_markdown.quote_rule", "#696969"),
+        ("message_markdown.inline_code", "#333333"),
+        ("message_markdown.scroll_thumb", "#6d6d6d"),
+        ("message_markdown.scroll_thumb_hover", "#878787"),
+    ];
+    let light_tints = [
+        ("dialog_footer", "#fafafa"),
+        ("warning_surface", "#fcf4e8"),
+        ("field.on_fill.focus_ring", "#c5d2f3"),
+        ("field.on_fill.invalid_border", "#fcb1b4"),
+        ("field.on_fill.invalid_focus_border", "#fb777e"),
+        ("field.on_fill.invalid_focus_ring", "#fbdadc"),
+        ("field.on_bg.focus_ring", "#c5d2f3"),
+        ("field.on_bg.invalid_border", "#fcb1b4"),
+        ("field.on_bg.invalid_focus_border", "#fb777e"),
+        ("field.on_bg.invalid_focus_ring", "#fbdadc"),
+        ("field.border", "#d4d4d8"),
+        ("field.placeholder", "#8a8a8c"),
+        ("field.ghost_hover", "#fbfbfb"),
+        ("glass.border", "#e7e7e8"),
+        ("glass.highlight", "#f4f4f5"),
+        ("glass.checked", "#ededed"),
+        ("glass.focus_border", "#d5d5d6"),
+        ("glass.toast_close", "#ffffff"),
+        ("glass.toast_close_border", "#efeff1"),
+        ("composer.surface", "#fefefe"),
+        ("composer.outline", "#eaeaea"),
+        ("composer.hover", "#f4f4f5"),
+        ("composer.trigger_ink", "#464649"),
+        ("composer.send_disabled", "#e2e2e2"),
+        ("composer.send_hover", "#3160db"),
+        ("composer.send_highlight", "#3f6ade"),
+        ("composer.stop", "#fb414a"),
+        ("composer.stop_highlight", "#fb5f67"),
+        ("model_picker.rail", "#fdfdfd"),
+        ("model_picker.rail_hover", "#e5e5e6"),
+        ("model_picker.rail_divider", "#ececee"),
+        ("model_picker.list", "#fdfdfd"),
+        ("model_picker.list_border", "#ececee"),
+        ("model_picker.row_hover", "#e8e8e8"),
+        ("model_picker.star_hover", "#f4f4f5"),
+        ("model_picker.sub_provider", "#9b9ba2"),
+        ("model_picker.new_fill", "#dbe3f7"),
+        ("model_picker.new_border", "#97afec"),
+        ("markdown.code_fill", "#fafafa"),
+        ("markdown.code_header", "#575759"),
+        ("markdown.code_button_active", "#fafafa"),
+        ("markdown.code_button_hover", "#f4f4f5"),
+        ("markdown.table_rule", "#eeeef0"),
+        ("markdown.quote_rule", "#b5b5b5"),
+        ("markdown.inline_code", "#e4e4e5"),
+        ("markdown.scroll_thumb", "#a9a9af"),
+        ("markdown.scroll_thumb_hover", "#8d8d95"),
+        ("markdown.code_border", "#ebebed"),
+        ("message_markdown.code_fill", "#fafafa"),
+        ("message_markdown.code_header", "#575759"),
+        ("message_markdown.code_button_active", "#fafafa"),
+        ("message_markdown.code_button_hover", "#f4f4f5"),
+        ("message_markdown.table_rule", "#e7e7ea"),
+        ("message_markdown.quote_rule", "#a1a1a3"),
+        ("message_markdown.inline_code", "#d5d5d7"),
+        ("message_markdown.scroll_thumb", "#a2a2a9"),
+        ("message_markdown.scroll_thumb_hover", "#898992"),
+        ("message_markdown.code_border", "#ebebed"),
+    ];
+    for (p, want) in [(&d, &dark_tints[..]), (&l, &light_tints[..])] {
+        let got = tints(p);
+        assert_eq!(got.len(), want.len(), "every tint has a Chromium pixel");
+        for (name, color) in got {
+            let (_, hex_want) = want.iter().find(|(n, _)| *n == name).expect(&name);
+            assert_eq!(hex(color), *hex_want, "{name} (dark: {})", p.dark);
+        }
+    }
+    assert_eq!(l.composer.highlight, Color::TRANSPARENT);
+    assert_eq!(d.markdown.code_border, Color::TRANSPARENT);
+    assert_eq!(d.message_markdown.code_border, Color::TRANSPARENT);
     // Translucent tokens: the pixel Chromium paints for the CSS colour over #777777 (the
     // backdrops) or over the page (shadows), computed the way the renderer composites it.
     let gray = c("#777777");
@@ -155,6 +370,11 @@ fn matches_chromium() {
         (l.shadow_modal, l.bg, "#979797"),
         (l.shadow_dialog, l.bg, "#585858"),
         (l.shadow_menu, l.bg, "#727272"),
+        // `shadow-message-action/24` and `shadow-destructive/24` over the page.
+        (d.composer.send_shadow, d.bg, "#0c1a3a"),
+        (d.composer.stop_shadow, d.bg, "#3c1012"),
+        (l.composer.send_shadow, l.bg, "#c5d2f3"),
+        (l.composer.stop_shadow, l.bg, "#fccacd"),
     ];
     for (got, under, want) in translucent {
         let painted = hex(over(under, got, got.a));

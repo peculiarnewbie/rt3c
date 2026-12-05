@@ -9,7 +9,6 @@
 
 use rune::{El, ScrollSpec, Shadow, TextEdit, TextStyle, col, row, text_input};
 use t3_kernel::{AppState, Thread};
-use t3_ui::palette::over;
 use t3_ui::{Palette, type_scale};
 
 use crate::actions;
@@ -38,15 +37,8 @@ pub(super) fn view(
 ) -> El {
     let surface = crate::surface(p);
     let dark = s.dark;
-    // Light: `rgb(0 0 0 / 8%)`; dark: white at 5% (`--chat-composer-outline`). The palette has no
-    // outline token; the closest are the foreground at that alpha in light and `primary-foreground`
-    // (the palette's white) in dark.
-    // TODO(t3-ui): a `--chat-composer-outline` palette token.
-    let outline = if dark {
-        over(surface, p.primary_fg, 0.05)
-    } else {
-        over(surface, p.fg, 0.08)
-    };
+    // `--chat-composer-outline`: `rgb(0 0 0 / 8%)` in light, white at 5% in dark.
+    let outline = p.composer.outline;
 
     let mut card = col()
         .key("composer")
@@ -63,17 +55,15 @@ pub(super) fn view(
     if dark {
         // `dark:shadow-none`, and the after layer's `inset-shadow-2xs` in
         // `--chat-composer-highlight` (white at 3%).
-        // TODO(t3-ui): a `--chat-composer-highlight` palette token.
         card = card.box_shadow(Shadow {
             y: 1.0,
-            color: over(surface, p.primary_fg, 0.03),
+            color: p.composer.highlight,
             inset: true,
             ..Shadow::default()
         });
     } else {
         // `shadow-composer`: `0 1px 2px rgb(0 0 0 / 5%)`.
-        // TODO(t3-ui): a `--shadow-composer` palette token.
-        card = card.shadow(1.0, 2.0, over(p.bg, p.fg, 0.05));
+        card = card.shadow(1.0, 2.0, p.shadow_xs);
     }
     card
 }
@@ -134,7 +124,6 @@ fn body(thread: &Thread, edit: &TextEdit, p: &Palette) -> El {
 /// the idle dictation button and Send/Stop are built; effort and permissions controls are other
 /// cards.
 fn footer(s: &AppState, thread: &Thread, has_content: bool, running: bool, p: &Palette) -> El {
-    let surface = crate::surface(p);
     row()
         .key("composer/footer")
         .w_full()
@@ -143,7 +132,7 @@ fn footer(s: &AppState, thread: &Thread, has_content: bool, running: bool, p: &P
         .pb(8.0)
         .gap(8.0)
         .center_y()
-        .child(crate::footer::attach(p, surface))
+        .child(crate::footer::attach(p))
         .child(
             row()
                 .key("composer/footer-controls")
@@ -153,6 +142,6 @@ fn footer(s: &AppState, thread: &Thread, has_content: bool, running: bool, p: &P
                 .justify_end()
                 .child(crate::model_picker::trigger(s, &thread.id)),
         )
-        .child(crate::footer::speech(p, surface))
-        .child(actions::primary(thread, has_content, running, p, surface))
+        .child(crate::footer::speech(p))
+        .child(actions::primary(thread, has_content, running, p))
 }
