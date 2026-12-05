@@ -17,7 +17,6 @@
 //! or icon override; those parts of the header are left out, while the project crumb draws
 //! `ProjectFavicon`'s name-derived monogram fallback.
 
-mod monogram;
 
 mod controls;
 
@@ -25,7 +24,7 @@ use rune::{Cx, Direction, El, Icon, el, icon, row, text};
 use t3_kernel::{AppState, Feature, Intent, Project, Region, Thread, ThreadId, View};
 use t3_ui::{Palette, palette, type_scale};
 
-use crate::monogram::{project_color_index, project_monogram};
+use t3_ui::project_identity::{project_color_index, project_monogram};
 
 pub const FEATURES: &[Feature] = &[
     Feature {

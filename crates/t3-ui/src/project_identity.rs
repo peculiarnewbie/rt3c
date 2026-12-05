@@ -2,8 +2,8 @@
 //! (which falls back to `ProjectMonogram.tsx`), `apps/web/src/projectIdentity.ts` and
 //! `packages/shared/src/projectMonogram.ts`, at `UPSTREAM`.
 //!
-//! `features/sidebar` ports the same two derivations for its cards. Features cannot depend on
-//! each other, so the small port is repeated here to keep both marks identical.
+//! Shared by every feature that draws a project mark (the sidebar cards, the chat header's
+//! breadcrumb), so they always agree. The tile's colours are `Palette::project_colors`.
 
 /// `deriveProjectIdentity`'s colour index: the name (NFKC, trimmed, lowercased; `"project"` when
 /// empty) folded with `index * 31 + codePoint` modulo the 18 `PROJECT_ICON_COLORS`. Rust's

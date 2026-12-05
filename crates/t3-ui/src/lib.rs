@@ -5,6 +5,7 @@
 pub mod icons;
 pub mod palette;
 pub mod primitives;
+pub mod project_identity;
 pub mod type_scale;
 
 pub use palette::{Palette, palette};

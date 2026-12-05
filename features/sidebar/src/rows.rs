@@ -8,11 +8,12 @@ use t3_kernel::{AppState, Intent, Project, Thread, ThreadStatus};
 use t3_ui::{Palette, palette, type_scale};
 
 use t3_ui::icons;
+use t3_ui::project_identity::{project_color_index, project_monogram};
 use crate::layout::{ItemId, Layout, Line, Token, resolve_sidebar_row_lines};
 use crate::sections::{Section, settled_at};
 use crate::status::{
     StatusIcon, Tone, TopStatus, accessibility_label, compact_time, has_unseen_completion, is_woke,
-    project_color_index, project_monogram, row_status, should_recede, snooze_wake_label, top_status,
+    row_status, should_recede, snooze_wake_label, top_status,
 };
 
 /// `--sidebar-row-content-inset`.
