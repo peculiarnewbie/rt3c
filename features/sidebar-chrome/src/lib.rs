@@ -13,9 +13,9 @@
 //! The footer is pinned to the bottom of the region; its opaque surface hides rows that would
 //! scroll under it, which is what upstream's list viewport does by ending above it.
 //!
-//! The search field holds what is typed and clears on its X button or Escape, as upstream's
-//! does. Upstream also filters the thread list and shows its search results below this row;
-//! that lives in `Sidebar.tsx`, which this card cannot change, so the list does not react yet.
+//! The search field holds what is typed and pushes it as `Intent::SetSidebarSearch`; the X
+//! button and Escape clear the field and the list's query. Upstream filters the thread list and
+//! shows its search results below this row in `Sidebar.tsx`; that list is `features/sidebar`.
 //! The Projects button shows upstream's folder fallback: `Project` has no favicon data and the
 //! scope menu filters the list, so the menu is not built here.
 
@@ -55,8 +55,36 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     ("sidebar-header-light", |s| s.dark = false),
     // No projects: upstream hides the Projects button and disables New thread.
     ("sidebar-chrome-empty", empty),
-    // A search in progress: the X button appears beside the field.
+    // A search in progress: the X button appears beside the field and the list shows results.
     ("sidebar-chrome-search", |s| set_search(s, "flaky login")),
+    // The sidebar's search scenes: the query lives in `AppState.sidebar_search` for the list and
+    // in `ChromeState.search` for the field, so a scene has to set both here.
+    ("sidebar-search-title", |s| {
+        s.model
+            .threads
+            .extend(t3_kernel::fixture::search_showcase());
+        set_search(s, "search");
+    }),
+    ("sidebar-search-empty", |s| set_search(s, "zzzz")),
+    // A message match after the title matches (the server's `thread_search` result); the row
+    // shows no excerpt because the model carries only the matching thread ids.
+    ("sidebar-search-content", |s| {
+        s.model
+            .threads
+            .extend(t3_kernel::fixture::search_showcase());
+        s.model.thread_search = Some(t3_kernel::ThreadSearchResults {
+            query: "index".into(),
+            threads: vec![t3_kernel::ThreadId("t-q2".into())],
+        });
+        set_search(s, "index");
+    }),
+    ("sidebar-search-light", |s| {
+        s.model
+            .threads
+            .extend(t3_kernel::fixture::search_showcase());
+        set_search(s, "search");
+        s.dark = false;
+    }),
     // A query longer than the field scrolls while typing and truncates when it loses focus.
     ("sidebar-chrome-long-text", long_text),
     // Enough projects to run under the footer, which stays pinned over them.
@@ -81,6 +109,7 @@ impl ChromeState {
 fn set_search(s: &mut AppState, text: &str) {
     let state = s.slots.get_mut::<ChromeState>();
     state.search = TextEdit::new(text);
+    s.sidebar_search = text.to_owned();
 }
 
 fn empty(s: &mut AppState) {

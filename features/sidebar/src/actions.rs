@@ -50,11 +50,14 @@ pub enum State {
         presets: Vec<SnoozePreset>,
     },
     /// A right-click (or the Menu key) opened the thread's context menu at a window point.
+    /// `from_search` turns off rename, which needs the row's inline editor (upstream's
+    /// `canRename: !fromSearch`).
     Menu {
         thread: ThreadId,
         at: [f32; 2],
         submenu: Option<Submenu>,
         presets: Vec<SnoozePreset>,
+        from_search: bool,
     },
     /// The title is an inline field. `original` is the title the edit started from.
     Renaming {
@@ -80,6 +83,8 @@ pub enum Event {
         thread: ThreadId,
         at: [f32; 2],
         presets: Vec<SnoozePreset>,
+        /// True for a row in the search results (upstream `handleSearchResultContextMenu`).
+        from_search: bool,
     },
     Close,
     SetSubmenu(Option<Submenu>),
@@ -164,6 +169,7 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
             thread,
             at,
             presets,
+            from_search,
         } => {
             if !matches!(state, State::Renaming { .. } | State::ConfirmDelete { .. }) {
                 *state = State::Menu {
@@ -171,6 +177,7 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
                     at,
                     submenu: None,
                     presets,
+                    from_search,
                 };
             }
             Effects::none()
@@ -408,6 +415,7 @@ mod tests {
                 thread: thread("a"),
                 at: [10.0, 20.0],
                 presets: vec![],
+                from_search: false,
             },
         );
         step(
@@ -423,12 +431,34 @@ mod tests {
     }
 
     #[test]
+    fn search_result_menus_remember_they_have_no_rename_editor() {
+        let mut state = State::default();
+        step(
+            &mut state,
+            Event::OpenMenu {
+                thread: thread("a"),
+                at: [10.0, 20.0],
+                presets: vec![],
+                from_search: true,
+            },
+        );
+        assert!(matches!(
+            state,
+            State::Menu {
+                from_search: true,
+                ..
+            }
+        ));
+    }
+
+    #[test]
     fn picking_an_action_sends_its_intent_and_closes_the_menu() {
         let mut state = State::Menu {
             thread: thread("a"),
             at: [0.0, 0.0],
             submenu: None,
             presets: vec![],
+            from_search: false,
         };
         let effects = step(&mut state, Event::Pick(Action::Snooze(1_000)));
         assert_eq!(state, State::Idle);
@@ -515,6 +545,7 @@ mod tests {
             at: [0.0, 0.0],
             submenu: None,
             presets: vec![],
+            from_search: false,
         };
         step(
             &mut state,

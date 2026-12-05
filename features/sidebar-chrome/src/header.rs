@@ -16,7 +16,7 @@
 //! same control over the main pane.
 
 use rune::{Cx, El, Key, col, icon, row, text, text_input};
-use t3_kernel::{AppState, Intent, View};
+use t3_kernel::{AppState, Intent, View, is_searching};
 use t3_ui::{Palette, palette, type_scale};
 
 use crate::ChromeState;
@@ -128,9 +128,10 @@ fn tools_row(s: &AppState, p: &Palette) -> El {
         )
         .child(search_input(s, p));
 
-    if s.slots
-        .get::<ChromeState>()
-        .is_some_and(ChromeState::is_searching)
+    if is_searching(&s.sidebar_search)
+        || s.slots
+            .get::<ChromeState>()
+            .is_some_and(ChromeState::is_searching)
     {
         search = search.child(clear_button(p));
     }
@@ -173,20 +174,37 @@ fn search_input(s: &AppState, p: &Palette) -> El {
         .caret_color(p.sidebar_fg)
         .color(p.sidebar_fg)
         .on_edit(|s: &mut AppState| &mut s.slots.get_mut::<ChromeState>().search)
+        // Every edit is the sidebar's filter query (upstream `onSearchQueryChange`); the shell
+        // also asks the server for message matches, debounced.
+        .on_input_change(|s: &mut AppState, _tx| {
+            let query = s
+                .slots
+                .get::<ChromeState>()
+                .map(|state| state.search.text.clone())
+                .unwrap_or_default();
+            s.send(Intent::SetSidebarSearch(query));
+        })
         .on_input_key(
             |s: &mut AppState, event: &rune::KeyEvent, _tx: &mut rune::Tx| {
                 if event.key == Key::Escape
-                    && s.slots
-                        .get::<ChromeState>()
-                        .is_some_and(ChromeState::is_searching)
+                    && (is_searching(&s.sidebar_search)
+                        || s.slots
+                            .get::<ChromeState>()
+                            .is_some_and(ChromeState::is_searching))
                 {
-                    s.slots.get_mut::<ChromeState>().search.clear();
+                    clear_search(s);
                     true
                 } else {
                     false
                 }
             },
         )
+}
+
+/// Upstream's `clearThreadSearch`: empty the field (and so the list) and keep the field focused.
+fn clear_search(s: &mut AppState) {
+    s.slots.get_mut::<ChromeState>().search.clear();
+    s.send(Intent::SetSidebarSearch(String::new()));
 }
 
 /// `Button size="icon-micro" variant="ghost-muted"`: a 20 pt clear button inside the field.
@@ -205,7 +223,7 @@ fn clear_button(p: &Palette) -> El {
         .hover_fill(p.accent)
         .focus_ring(2.0, -2.0, p.primary)
         .on_press_tx(|s: &mut AppState, tx: &mut rune::Tx| {
-            s.slots.get_mut::<ChromeState>().search.clear();
+            clear_search(s);
             tx.focus("sidebar-chrome/search-input", false);
         })
         .child(

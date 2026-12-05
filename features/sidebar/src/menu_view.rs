@@ -29,9 +29,18 @@ pub fn view(s: &AppState) -> Option<El> {
             at,
             submenu,
             presets,
+            from_search,
         } => {
             let thread = s.model.thread(&thread)?;
-            Some(context_menu(s, &p, thread, at, submenu, &presets))
+            Some(context_menu(
+                s,
+                &p,
+                thread,
+                at,
+                submenu,
+                &presets,
+                from_search,
+            ))
         }
         State::ConfirmDelete { thread } => {
             let thread = s.model.thread(&thread)?;
@@ -160,8 +169,11 @@ fn context_menu(
     at: [f32; 2],
     submenu: Option<Submenu>,
     presets: &[SnoozePreset],
+    from_search: bool,
 ) -> El {
-    let state = ThreadActionMenuState::for_thread(thread, s.model.now_ms, presets.to_vec());
+    let mut state = ThreadActionMenuState::for_thread(thread, s.model.now_ms, presets.to_vec());
+    // Search results have no inline title editor, so upstream disables rename there.
+    state.can_rename = !from_search;
     let mut menu: Menu<AppState> = Menu::new("sidebar/context-menu")
         .anchor(CONTEXT_ANCHOR)
         .open(true)

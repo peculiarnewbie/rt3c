@@ -24,7 +24,7 @@ const ROW_INSET: f32 = 10.0;
 const CONTENT_INSET: f32 = 8.0;
 
 /// Upstream's tabular figures (`tabular-nums`) on a type-scale style.
-fn tnum(style: TextStyle) -> TextStyle {
+pub(crate) fn tnum(style: TextStyle) -> TextStyle {
     TextStyle {
         features: "'tnum' 1",
         ..style
@@ -156,6 +156,7 @@ fn surface(p: &Palette, t: &Thread, active: bool, body: El) -> El {
                     thread: menu_id.clone(),
                     at: [press.x, press.y],
                     presets,
+                    from_search: false,
                 },
             );
         })
