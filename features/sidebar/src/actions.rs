@@ -110,6 +110,21 @@ pub enum Effect {
     Send(Intent),
 }
 
+impl Event {
+    /// Row modes a drag suppresses: no hover controls, menu, rename or delete prompt opens
+    /// while the pointer is carrying a card (upstream's dnd-kit sensor owns the pointer).
+    pub fn ignored_while_dragging(&self) -> bool {
+        matches!(
+            self,
+            Event::Hover { .. }
+                | Event::OpenSnooze { .. }
+                | Event::OpenMenu { .. }
+                | Event::StartRename { .. }
+                | Event::AskDelete { .. }
+        )
+    }
+}
+
 /// The thread a menu-like state belongs to, if any.
 fn state_thread(state: &State) -> Option<&ThreadId> {
     match state {
@@ -263,10 +278,14 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
     }
 }
 
-/// Steps the slot's state machine and sends the intents it returns.
+/// Steps the slot's state machine and sends the intents it returns. A drag owns the pointer:
+/// hover changes and menus wait until it ends.
 pub fn apply(s: &mut AppState, event: Event) {
     let effects = {
         let st = s.slots.get_mut::<SidebarState>();
+        if st.drag.is_gesture() && event.ignored_while_dragging() {
+            return;
+        }
         step(&mut st.actions, event)
     };
     for effect in effects {
@@ -582,5 +601,35 @@ mod tests {
         let effects = step(&mut state, Event::AnswerDelete { confirm: true });
         assert!(effects.is_empty());
         assert_eq!(state, State::Idle);
+    }
+
+    #[test]
+    fn a_drag_suppresses_hover_and_menus_but_not_closing() {
+        for event in [
+            Event::Hover {
+                thread: thread("a"),
+                inside: true,
+            },
+            Event::OpenSnooze {
+                thread: thread("a"),
+                presets: vec![],
+            },
+            Event::OpenMenu {
+                thread: thread("a"),
+                at: [0.0, 0.0],
+                presets: vec![],
+                from_search: false,
+            },
+            Event::StartRename {
+                thread: thread("a"),
+                title: "Old".into(),
+            },
+            Event::AskDelete {
+                thread: thread("a"),
+            },
+        ] {
+            assert!(event.ignored_while_dragging(), "{event:?}");
+        }
+        assert!(!Event::Close.ignored_while_dragging());
     }
 }

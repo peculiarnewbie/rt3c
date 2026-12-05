@@ -11,16 +11,22 @@ use crate::SidebarState;
 use t3_ui::icons;
 
 /// A shelf's header: label, count and a chevron that turns down when open. Pressing it opens
-/// or closes the shelf (`CollapsibleSectionHeader`, muted tone, `mx-0.5 h-8`).
+/// or closes the shelf (`CollapsibleSectionHeader`, muted tone, `mx-0.5 h-8`). A drag over the
+/// Settled shelf gives it the accent tone (`tone="accent"`).
 pub fn header(
     p: &Palette,
     shelf: &str,
     label: &'static str,
     count: usize,
     expanded: bool,
+    highlighted: bool,
     toggle: fn(&mut SidebarState),
 ) -> El {
-    let color = p.sidebar_muted_fg;
+    let color = if highlighted {
+        p.primary
+    } else {
+        p.sidebar_muted_fg
+    };
     row()
         .key(format!("sidebar/shelf/{shelf}"))
         .role("button")

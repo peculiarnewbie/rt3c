@@ -3,11 +3,13 @@
 //! (`variant` "card" and "slim"), `ProjectFavicon.tsx` / `ProjectMonogram.tsx` for the project
 //! mark and `chat/ProviderInstanceIcon.tsx` for the provider logo.
 
-use rune::{Color, Current, El, Icon, Key, Mods, TextStyle, col, el, icon, row, text};
-use t3_kernel::{AppState, Intent, Project, Thread, ThreadStatus};
+use rune::{Color, Current, Drag, El, Icon, Key, Mods, TextStyle, Tx, col, el, icon, row, text};
+use t3_kernel::{AppState, Intent, Project, SidebarDropVerb, Thread, ThreadStatus};
 use t3_ui::{Palette, palette, type_scale};
 
 use crate::actions::{self, Event};
+use crate::drag;
+use crate::drag_view;
 use crate::layout::{ItemId, Layout, Line, Token, resolve_sidebar_row_lines};
 use crate::sections::{Section, settled_at};
 use crate::status::{
@@ -116,7 +118,19 @@ fn pin(p: &Palette) -> El {
 /// hover, pressing opens it. It is also the hover group the row's controls light with, and the
 /// source of upstream's context-menu (right-click, Menu key, Shift+F10) and rename (double
 /// press, F2) gestures.
-fn surface(p: &Palette, t: &Thread, active: bool, body: El) -> El {
+///
+/// A card in Pinned or Active also gives its pointer gesture to the sidebar's reorder machine
+/// (`on_drag`, upstream's `useSortable`). The floating preview is the same surface without
+/// handlers, under its own key.
+fn surface(
+    p: &Palette,
+    t: &Thread,
+    active: bool,
+    body: El,
+    interactive: bool,
+    draggable: Option<Section>,
+    key: String,
+) -> El {
     let id = t.id.clone();
     let hover_id = t.id.clone();
     let menu_id = t.id.clone();
@@ -124,19 +138,24 @@ fn surface(p: &Palette, t: &Thread, active: bool, body: El) -> El {
     let rename_title = t.title.clone();
     let key_id = t.id.clone();
     let key_title = t.title.clone();
+    let drag_id = t.id.clone();
     let (fill, ring) = if active {
         (p.sidebar_row_active, p.sidebar_row_ring)
     } else {
         (Color::TRANSPARENT, Color::TRANSPARENT)
     };
     let mut out: El = body
-        .key(format!("sidebar/thread/{}", t.id.0))
-        .role("button")
-        .focusable(true)
+        .key(key)
         .radius(6.0)
         .fill(fill)
         .border(1.0, ring)
-        .hover_fill(if active { fill } else { p.sidebar_row_hover })
+        .hover_fill(if active { fill } else { p.sidebar_row_hover });
+    if !interactive {
+        return out;
+    }
+    out = out
+        .role("button")
+        .focusable(true)
         .hover_group()
         .on_press(move |s: &mut AppState| s.send(Intent::SelectThread(id.clone())))
         .on_hover_change(move |s: &mut AppState, inside, _| {
@@ -182,6 +201,11 @@ fn surface(p: &Palette, t: &Thread, active: bool, body: El) -> El {
             );
             true
         });
+    if let Some(section) = draggable {
+        out = out.on_drag(move |s: &mut AppState, d: &mut Drag, tx: &mut Tx| {
+            drag::pointer(s, tx, &drag_id, drag::kernel_section(section), d);
+        });
+    }
     if active {
         // `resolveSidebarRowAccessibility`'s `aria-current="page"`.
         out = out.current(Current::Page);
@@ -221,12 +245,36 @@ fn card_height(middle: bool, bottom: bool) -> f32 {
     16.0 + 20.0 + if middle { 24.0 } else { 0.0 } + if bottom { 18.0 } else { 0.0 }
 }
 
-/// The three-line card (`variant="card"`), its lines as `layout` places items.
-pub fn card(s: &AppState, t: &Thread, layout: &Layout) -> El {
+/// The three-line card (`variant="card"`), its lines as `layout` places items. `section` decides
+/// whether the card starts a drag (Pinned and Active do; Working cards only open).
+pub fn card(s: &AppState, t: &Thread, layout: &Layout, section: Section) -> El {
+    card_impl(s, t, layout, section, false, None)
+}
+
+/// The carried card (`SortableThreadRow`'s lifted row): the same content, no handlers, its
+/// status slot given to the drop-verb badge, under its own key so the drop's row keeps its
+/// retained identity.
+pub fn card_preview(
+    s: &AppState,
+    t: &Thread,
+    layout: &Layout,
+    verb: Option<SidebarDropVerb>,
+) -> El {
+    card_impl(s, t, layout, Section::Active, true, verb)
+}
+
+fn card_impl(
+    s: &AppState,
+    t: &Thread,
+    layout: &Layout,
+    section: Section,
+    preview: bool,
+    verb: Option<SidebarDropVerb>,
+) -> El {
     let p = palette(s.dark);
     let r = info(s, t);
     let now = s.model.now_ms;
-    let show_controls = actions::controls_visible(s, &t.id);
+    let show_controls = !preview && actions::controls_visible(s, &t.id);
     let title_line = [Line::Top, Line::Middle, Line::Bottom]
         .into_iter()
         .find(|&l| layout.line(l).iter().any(|t| t.id == ItemId::Title))
@@ -267,7 +315,7 @@ pub fn card(s: &AppState, t: &Thread, layout: &Layout) -> El {
                     .font(tnum(type_scale::XS))
                     .color(secondary(&p)),
             }),
-            ItemId::Title => Some(title(s, &p, t, &r)),
+            ItemId::Title => Some(title(s, &p, t, &r, preview)),
             // Branch is hidden in the default layout; terminals, subagents, pull requests and
             // issues have no data in the model yet.
             _ => None,
@@ -310,8 +358,17 @@ pub fn card(s: &AppState, t: &Thread, layout: &Layout) -> El {
         left = left.child(pin(&p));
     }
     let mut top = row().w_full().h(20.0).gap(6.0).center_y().child(left);
-    if slot_time.is_some() {
-        top = top.child(card_status_slot(s, &p, t, &r, now, show_controls));
+    if slot_time.is_some() || preview {
+        top = top.child(card_status_slot(
+            s,
+            &p,
+            t,
+            &r,
+            now,
+            show_controls,
+            preview,
+            verb,
+        ));
     }
 
     let line = |tokens: &[Token]| -> El {
@@ -336,16 +393,31 @@ pub fn card(s: &AppState, t: &Thread, layout: &Layout) -> El {
         r.top.as_ref().map(|s| s.label),
         r.project.map(|p| p.name.as_str()),
     );
-    let mut card = surface(&p, t, r.active, body).label(label);
-    if r.recede && matches!(r.status, ThreadStatus::Preparing | ThreadStatus::Running) {
+    let key = if preview {
+        format!("sidebar/drag-preview/{}", t.id.0)
+    } else {
+        format!("sidebar/thread/{}", t.id.0)
+    };
+    let draggable =
+        (!preview && matches!(section, Section::Pinned | Section::Active)).then_some(section);
+    let surface = surface(&p, t, r.active && !preview, body, !preview, draggable, key);
+    let mut card = if preview {
+        surface
+    } else {
+        surface.label(label)
+    };
+    if !preview && r.recede && matches!(r.status, ThreadStatus::Preparing | ThreadStatus::Running) {
         card = card.opacity(0.7);
     }
-    col().w_full().py(2.0).child(card)
+    if preview {
+        return card;
+    }
+    col().w_full().py(drag::CARD_INSET).child(card)
 }
 
 /// The card's corner slot: the status (or activity time), which the pointer swaps for the row's
-/// hover controls. Upstream `statusInSlot` in `SidebarThreadRow`: a 32 pt minimum so the controls
-/// hang left from a stable right edge.
+/// hover controls and a drag swaps for its drop-verb badge. Upstream `statusInSlot` in
+/// `SidebarThreadRow`: a 32 pt minimum so the controls hang left from a stable right edge.
 fn card_status_slot(
     s: &AppState,
     p: &Palette,
@@ -353,7 +425,21 @@ fn card_status_slot(
     r: &RowInfo,
     now: i64,
     show_controls: bool,
+    preview: bool,
+    verb: Option<SidebarDropVerb>,
 ) -> El {
+    if let Some(verb) = verb {
+        return row()
+            .min_w(32.0)
+            .h(20.0)
+            .justify_end()
+            .center_y()
+            .child(drag_view::drop_badge(p, verb));
+    }
+    if preview {
+        // The lifted row's status and time give way to the (empty) destination slot.
+        return row().min_w(32.0).h(20.0).justify_end().center_y();
+    }
     let slot = match &r.top {
         Some(status) => status_node(p, status, 16.0),
         None => text(compact_time(now, t.updated_at_ms))
@@ -377,8 +463,8 @@ fn card_status_slot(
 }
 
 /// The card's title, or its inline rename field while `State::Renaming` names this thread.
-fn title(s: &AppState, p: &Palette, t: &Thread, r: &RowInfo) -> El {
-    if actions::rename_active(s, &t.id) {
+fn title(s: &AppState, p: &Palette, t: &Thread, r: &RowInfo, preview: bool) -> El {
+    if !preview && actions::rename_active(s, &t.id) {
         return rename::input(s, p, t);
     }
     let font = if r.recede {
@@ -500,7 +586,16 @@ pub fn slim(s: &AppState, t: &Thread, section: Section) -> El {
         r.top.as_ref().map(|s| s.label),
         r.project.map(|p| p.name.as_str()),
     );
-    let mut out = surface(&p, t, r.active, row_el).label(label);
+    let mut out = surface(
+        &p,
+        t,
+        r.active,
+        row_el,
+        true,
+        None,
+        format!("sidebar/thread/{}", t.id.0),
+    )
+    .label(label);
     if r.recede && matches!(r.status, ThreadStatus::Preparing | ThreadStatus::Running) {
         out = out.opacity(0.7);
     }

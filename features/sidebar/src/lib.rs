@@ -1,13 +1,16 @@
 //! The thread list in the left column: three-line thread cards for Pinned and Active threads,
 //! then the Working, Snoozed and Settled shelves at the foot, with each row's hover snooze/settle
-//! controls, its context menu and inline rename. While the search field above the list has a
-//! query, the list becomes the ranked search results ([`search`]) instead. Upstream (at
-//! `UPSTREAM`): `apps/web/src/components/Sidebar.tsx` (the list under `SidebarGroup`, default
-//! mode), `Sidebar.logic.ts`, `sidebar/SidebarThreadRow.tsx`, `threadActionMenu.logic.ts`,
+//! controls, its context menu and inline rename. Pinned and Active cards drag to reorder or to
+//! another section ([`drag`]). While the search field above the list has a query, the list becomes
+//! the ranked search results ([`search`]) instead. Upstream (at `UPSTREAM`):
+//! `apps/web/src/components/Sidebar.tsx` (the list under `SidebarGroup`, default mode),
+//! `Sidebar.logic.ts`, `sidebar/SidebarThreadRow.tsx`, `threadActionMenu.logic.ts`,
 //! `sidebar/SidebarListMarkers.tsx`, `ui/collapsible-section-header.tsx`. The header above the
 //! list (search, new thread) and the footer belong to other cards.
 
 pub mod actions;
+pub mod drag;
+mod drag_view;
 mod icons;
 pub mod layout;
 mod menu_view;
@@ -22,7 +25,7 @@ mod thread_menu;
 
 use std::rc::Rc;
 
-use rune::{Cx, El, GrowthSpec, ScrollSpec, col, el, text};
+use rune::{Cx, El, GrowthSpec, ScrollSpec, col, el, row, text};
 use t3_kernel::{AppState, Feature, Region, View, fixture};
 use t3_ui::{palette, type_scale};
 
@@ -70,6 +73,18 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     }),
     ("sidebar-sections-long-text", long_text),
     ("sidebar-sections-many", many),
+    // The pinned showcase: four Pinned cards (three keyed, one unkeyed) and two keyed Active
+    // cards, so a drag's landing is visible. Mid-drag snapshot: press the second pinned card,
+    // carry it over the last Active card, and stop before releasing (Escape would cancel) —
+    //   cat > /tmp/sidebar-drag.json <<'JSON'
+    //   {"events":[
+    //     {"t":0.10,"type":"down","key":"sidebar/thread/t-p2"},
+    //     {"t":0.25,"type":"move","key":"sidebar/thread/t-a2"}
+    //   ]}
+    //   JSON
+    //   target/debug/rt3c --scene sidebar-reorder-default --script /tmp/sidebar-drag.json \
+    //     --at 0.40 --snap /tmp/sidebar-reorder.png
+    ("sidebar-reorder-default", reorder_showcase),
     // A card under the pointer: its snooze and settle controls take the time's place.
     ("sidebar-row-actions-hover", |s| {
         actions::apply(
@@ -155,6 +170,8 @@ pub struct SidebarState {
     pub settled_more: usize,
     /// The row modes: hover, its snooze menu, the context menu, inline rename and delete confirm.
     pub actions: actions::State,
+    /// The drag-to-reorder gesture over the Pinned and Active cards.
+    pub drag: drag::State,
 }
 
 /// `SETTLED_TAIL_INITIAL_COUNT` and `SETTLED_TAIL_PAGE_COUNT`.
@@ -183,10 +200,16 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
         .map(|[_, h]| h)
         .unwrap_or(0.0);
     // Upstream swaps the whole list for its search results, keeping only the header above it.
+    // Search result rows are draggable in upstream's DOM too, but their list is not sortable
+    // (`SidebarThreadRow` without `sortable`): nothing starts a drag here.
     if t3_kernel::is_searching(&s.sidebar_search) {
-        return Some(scaffold(&p, search::view(s, viewport_h)));
+        return Some(scaffold(&p, search::view(s, viewport_h), None));
     }
     let part = partition(&s.model.threads, now);
+    let drag_state = st.map(|st| st.drag.clone()).unwrap_or_default();
+    let resolved = drag::resolve(s, &drag_state);
+    let target_section = resolved.target.as_ref().map(|target| target.section);
+    let dragging = drag_state.is_dragging();
     let route = s.selected_thread();
     // A closed shelf still lists the open thread (`routeThreadOnly`).
     let shown = |list: &[&t3_kernel::Thread], expanded: bool| -> Vec<usize> {
@@ -196,15 +219,9 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
             .collect()
     };
 
-    // Pinned then Active cards, in one virtual list.
-    let cards: Rc<Vec<usize>> = Rc::new(
-        part.pinned
-            .iter()
-            .chain(&part.active)
-            .map(|t| index_of(s, t))
-            .collect(),
-    );
+    // Pinned then Active cards, in one virtual list; a drag leaves the carried card's slot empty.
     let layout = Rc::new(default_layout());
+    let cards = Rc::new(drag_view::rows(&part, &drag_state));
     let (keys, build) = (cards.clone(), cards.clone());
     let main = col()
         .key("sidebar/cards")
@@ -214,8 +231,8 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
         .virtual_rows(
             cards.len(),
             CARD_ESTIMATE,
-            move |s: &AppState, i| s.model.threads[keys[i]].id.0.as_str().into(),
-            move |s: &AppState, i| rows::card(s, &s.model.threads[build[i]], &layout),
+            move |_: &AppState, i| drag_view::row_key(&keys[i]).into(),
+            move |s: &AppState, i| drag_view::row_view(s, &build[i], &layout),
         );
 
     let viewport_h = cx
@@ -232,6 +249,9 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
         .px(8.0)
         .pb(8.0)
         .child(main);
+    if let Some(markers) = drag_view::markers(s, &part, &drag_state, target_section) {
+        list = list.child(markers);
+    }
     if part.is_empty() {
         list = list.child(empty_state(s));
     } else {
@@ -246,10 +266,16 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
                 "Working",
                 part.working.len(),
                 expanded,
+                false,
                 |st| st.working_expanded = !st.working_expanded,
             ));
             for i in shown(&part.working, expanded) {
-                shelves = shelves.child(rows::card(s, &s.model.threads[i], &default_layout()));
+                shelves = shelves.child(rows::card(
+                    s,
+                    &s.model.threads[i],
+                    &default_layout(),
+                    Section::Working,
+                ));
             }
         }
         if !part.snoozed.is_empty() {
@@ -260,6 +286,7 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
                 "Snoozed",
                 part.snoozed.len(),
                 expanded,
+                false,
                 |st| st.snoozed_expanded = !st.snoozed_expanded,
             ));
             for i in shown(&part.snoozed, expanded) {
@@ -267,14 +294,6 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
             }
         }
         let expanded = open(|st| st.settled_expanded);
-        shelves = shelves.child(shelf::header(
-            &p,
-            "settled",
-            "Settled",
-            part.settled.len(),
-            expanded,
-            |st| st.settled_expanded = !st.settled_expanded,
-        ));
         let limit = SETTLED_INITIAL + st.map_or(0, |st| st.settled_more);
         let mut visible: Vec<&t3_kernel::Thread> =
             part.settled.iter().take(limit).copied().collect();
@@ -287,7 +306,45 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
             visible.push(open);
         }
         let hidden = part.settled.len().saturating_sub(visible.len());
-        for i in shown(&visible, expanded) {
+        let settled_rows = shown(&visible, expanded);
+        // `SidebarSectionPlaceholder`: the Settled hint shows when the shelf lists nothing.
+        // Only a drag draws it, so the resting list keeps its rows where they were.
+        let settled_hint = dragging && settled_rows.is_empty();
+        shelves = shelves.child(shelf::header(
+            &p,
+            "settled",
+            "Settled",
+            part.settled.len(),
+            expanded,
+            target_section == Some(t3_kernel::SidebarSection::Settled),
+            |st| st.settled_expanded = !st.settled_expanded,
+        ));
+        if settled_hint {
+            let target = target_section == Some(t3_kernel::SidebarSection::Settled);
+            shelves = shelves.child(
+                row()
+                    .key("sidebar/marker/settled-placeholder")
+                    .w_full()
+                    .h(drag::PLACEHOLDER_HEIGHT)
+                    .px(2.0)
+                    .child(
+                        row()
+                            .w_full()
+                            .h(drag::PLACEHOLDER_HEIGHT)
+                            .radius(6.0)
+                            .border(1.0, if target { p.primary } else { p.sidebar_fg })
+                            .border_dash(3.0, 3.0)
+                            .center()
+                            .child(
+                                text("Settled")
+                                    .font(type_scale::XS)
+                                    .color(if target { p.primary } else { p.sidebar_fg })
+                                    .opacity(if target { 1.0 } else { 0.8 }),
+                            ),
+                    ),
+            );
+        }
+        for i in settled_rows {
             shelves = shelves.child(rows::slim(s, &s.model.threads[i], Section::Settled));
         }
         if expanded && hidden > 0 {
@@ -298,13 +355,37 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
         list = list.child(shelves);
     }
 
-    Some(scaffold(&p, list))
+    // The carried card floats over the list (`SortableThreadRow`'s lifted card): the sideways
+    // fill is `sidebar-row-active` with `shadow-lg`.
+    let overlay = drag_view::preview(&drag_state).and_then(|preview| {
+        let thread = s.model.thread(&preview.thread)?;
+        Some(
+            col()
+                .key("sidebar/drag-preview")
+                .absolute(preview.left, preview.top)
+                .w(preview.width)
+                .radius(6.0)
+                // TODO(t3-ui): shadow-lg (`0 10px 15px -3px black/10, 0 4px 6px -4px black/10`);
+                // the closest token is `shadow-sm`.
+                .fill(p.sidebar_row_active)
+                .shadow(10.0, 15.0, p.shadow_sm)
+                .py(drag::CARD_INSET)
+                .child(rows::card_preview(
+                    s,
+                    thread,
+                    &default_layout(),
+                    resolved.verb,
+                )),
+        )
+    });
+    Some(scaffold(&p, list, overlay))
 }
 
 /// The sidebar column and its scroller around the list (or the search results). The footer
-/// (`features/sidebar-chrome`) is pinned over the region's bottom.
-fn scaffold(p: &t3_ui::Palette, content: El) -> El {
-    col()
+/// (`features/sidebar-chrome`) is pinned over the region's bottom; a carried card floats over
+/// all of it.
+fn scaffold(p: &t3_ui::Palette, content: El, overlay: Option<El>) -> El {
+    let mut root = col()
         .key("sidebar")
         .w_full()
         .grow(1.0)
@@ -319,7 +400,11 @@ fn scaffold(p: &t3_ui::Palette, content: El) -> El {
                 .min_h(0.0)
                 .scroll(ScrollSpec::default())
                 .child(content),
-        )
+        );
+    if let Some(overlay) = overlay {
+        root = root.child(overlay.raise());
+    }
+    root
 }
 
 fn index_of(s: &AppState, t: &t3_kernel::Thread) -> usize {
@@ -361,6 +446,12 @@ fn expand_all(s: &mut AppState) {
     st.working_expanded = true;
     st.snoozed_expanded = true;
     st.settled_expanded = true;
+}
+
+/// The pinned showcase alone, with nothing selected.
+fn reorder_showcase(s: &mut AppState) {
+    s.model.threads = fixture::pinned_showcase();
+    s.route = t3_kernel::Route::Home;
 }
 
 /// Every status a card can show, with the Working shelf open.
