@@ -1,15 +1,22 @@
 //! The thread list in the left column: three-line thread cards for Pinned and Active threads,
-//! then the Working, Snoozed and Settled shelves at the foot. Upstream (at `UPSTREAM`):
+//! then the Working, Snoozed and Settled shelves at the foot, with each row's hover snooze/settle
+//! controls, its context menu and inline rename. Upstream (at `UPSTREAM`):
 //! `apps/web/src/components/Sidebar.tsx` (the list under `SidebarGroup`, default mode),
-//! `Sidebar.logic.ts`, `sidebar/SidebarThreadRow.tsx`, `sidebar/SidebarListMarkers.tsx`,
-//! `ui/collapsible-section-header.tsx`. The header above the list (search, new thread) and the
-//! footer belong to other cards.
+//! `Sidebar.logic.ts`, `sidebar/SidebarThreadRow.tsx`, `threadActionMenu.logic.ts`,
+//! `sidebar/SidebarListMarkers.tsx`, `ui/collapsible-section-header.tsx`. The header above the
+//! list (search, new thread) and the footer belong to other cards.
 
+pub mod actions;
+mod icons;
 pub mod layout;
+mod menu_view;
+mod rename;
+mod row_controls;
 mod rows;
 pub mod sections;
 mod shelf;
 pub mod status;
+mod thread_menu;
 
 use std::rc::Rc;
 
@@ -20,12 +27,22 @@ use t3_ui::{palette, type_scale};
 use crate::layout::default_layout;
 use crate::sections::{Section, partition};
 
-pub const FEATURES: &[Feature] = &[Feature {
-    id: "sidebar",
-    region: Region::Sidebar,
-    order: 0,
-    view,
-}];
+pub const FEATURES: &[Feature] = &[
+    Feature {
+        id: "sidebar",
+        region: Region::Sidebar,
+        order: 0,
+        view,
+    },
+    // The row menus and the delete alert portal over the whole window, as upstream's Base UI
+    // menus and `api.dialogs.confirm` do; they draw last among the overlays.
+    Feature {
+        id: "sidebar-actions",
+        region: Region::Overlay,
+        order: 10,
+        view: overlay,
+    },
+];
 
 pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     ("sidebar-default", |_| {}),
@@ -51,6 +68,76 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     }),
     ("sidebar-sections-long-text", long_text),
     ("sidebar-sections-many", many),
+    // A card under the pointer: its snooze and settle controls take the time's place.
+    ("sidebar-row-actions-hover", |s| {
+        actions::apply(
+            s,
+            actions::Event::Hover {
+                thread: t3_kernel::ThreadId("t-2".into()),
+                inside: true,
+            },
+        );
+    }),
+    // The snooze button's menu, resolved when it opens.
+    ("sidebar-row-actions-snooze-menu", |s| {
+        let presets = actions::snooze_presets(s);
+        actions::apply(
+            s,
+            actions::Event::OpenSnooze {
+                thread: t3_kernel::ThreadId("t-2".into()),
+                presets,
+            },
+        );
+    }),
+    // A right-click on the active card's third row.
+    ("sidebar-row-actions-context-menu", |s| {
+        let presets = actions::snooze_presets(s);
+        actions::apply(
+            s,
+            actions::Event::OpenMenu {
+                thread: t3_kernel::ThreadId("t-2".into()),
+                at: [120.0, 320.0],
+                presets,
+            },
+        );
+    }),
+    // The inline title editor, opened on the same card.
+    ("sidebar-row-actions-rename", |s| {
+        let title = s
+            .model
+            .thread(&t3_kernel::ThreadId("t-2".into()))
+            .map(|thread| thread.title.clone())
+            .unwrap_or_default();
+        actions::apply(
+            s,
+            actions::Event::StartRename {
+                thread: t3_kernel::ThreadId("t-2".into()),
+                title,
+            },
+        );
+    }),
+    // Delete's alert dialog, before the thread goes.
+    ("sidebar-row-actions-delete-confirm", |s| {
+        actions::apply(
+            s,
+            actions::Event::AskDelete {
+                thread: t3_kernel::ThreadId("t-2".into()),
+            },
+        );
+    }),
+    // The context menu on the light theme.
+    ("sidebar-row-actions-light", |s| {
+        s.dark = false;
+        let presets = actions::snooze_presets(s);
+        actions::apply(
+            s,
+            actions::Event::OpenMenu {
+                thread: t3_kernel::ThreadId("t-2".into()),
+                at: [120.0, 320.0],
+                presets,
+            },
+        );
+    }),
 ];
 
 /// UI state only this feature uses: which shelves are open (upstream keeps these in
@@ -62,6 +149,8 @@ pub struct SidebarState {
     pub settled_expanded: bool,
     /// Settled rows listed past the first page (upstream `settledTail.count` beyond its start).
     pub settled_more: usize,
+    /// The row modes: hover, its snooze menu, the context menu, inline rename and delete confirm.
+    pub actions: actions::State,
 }
 
 /// `SETTLED_TAIL_INITIAL_COUNT` and `SETTLED_TAIL_PAGE_COUNT`.
@@ -74,6 +163,11 @@ const CARD_ESTIMATE: f32 = 82.0;
 /// around a 32 pt icon row. Without the reserve the shelves are pushed 44 pt below web and the
 /// last one (Settled) hides under the footer.
 const FOOTER_HEIGHT: f32 = 44.0;
+
+/// The window-root layer for the thread row's menus and the delete alert.
+fn overlay(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
+    menu_view::view(s)
+}
 
 fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
     let p = palette(s.dark);

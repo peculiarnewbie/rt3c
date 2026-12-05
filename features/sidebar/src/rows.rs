@@ -3,18 +3,20 @@
 //! (`variant` "card" and "slim"), `ProjectFavicon.tsx` / `ProjectMonogram.tsx` for the project
 //! mark and `chat/ProviderInstanceIcon.tsx` for the provider logo.
 
-use rune::{Color, Current, El, Icon, TextStyle, col, el, icon, row, text};
+use rune::{Color, Current, El, Icon, Key, Mods, TextStyle, col, el, icon, row, text};
 use t3_kernel::{AppState, Intent, Project, Thread, ThreadStatus};
 use t3_ui::{Palette, palette, type_scale};
 
-use t3_ui::icons;
-use t3_ui::project_identity::{project_color_index, project_monogram};
+use crate::actions::{self, Event};
 use crate::layout::{ItemId, Layout, Line, Token, resolve_sidebar_row_lines};
 use crate::sections::{Section, settled_at};
 use crate::status::{
     StatusIcon, Tone, TopStatus, accessibility_label, compact_time, has_unseen_completion, is_woke,
     row_status, should_recede, snooze_wake_label, top_status,
 };
+use crate::{rename, row_controls};
+use t3_ui::icons;
+use t3_ui::project_identity::{project_color_index, project_monogram};
 
 /// `--sidebar-row-content-inset`.
 const ROW_INSET: f32 = 10.0;
@@ -111,9 +113,17 @@ fn pin(p: &Palette) -> El {
 }
 
 /// The row surface every variant shares: rounded, the open thread filled, others filled on
-/// hover, pressing opens it.
+/// hover, pressing opens it. It is also the hover group the row's controls light with, and the
+/// source of upstream's context-menu (right-click, Menu key, Shift+F10) and rename (double
+/// press, F2) gestures.
 fn surface(p: &Palette, t: &Thread, active: bool, body: El) -> El {
     let id = t.id.clone();
+    let hover_id = t.id.clone();
+    let menu_id = t.id.clone();
+    let rename_id = t.id.clone();
+    let rename_title = t.title.clone();
+    let key_id = t.id.clone();
+    let key_title = t.title.clone();
     let (fill, ring) = if active {
         (p.sidebar_row_active, p.sidebar_row_ring)
     } else {
@@ -127,7 +137,50 @@ fn surface(p: &Palette, t: &Thread, active: bool, body: El) -> El {
         .fill(fill)
         .border(1.0, ring)
         .hover_fill(if active { fill } else { p.sidebar_row_hover })
-        .on_press(move |s: &mut AppState| s.send(Intent::SelectThread(id.clone())));
+        .hover_group()
+        .on_press(move |s: &mut AppState| s.send(Intent::SelectThread(id.clone())))
+        .on_hover_change(move |s: &mut AppState, inside, _| {
+            actions::apply(
+                s,
+                Event::Hover {
+                    thread: hover_id.clone(),
+                    inside,
+                },
+            );
+        })
+        .on_secondary_press(move |s: &mut AppState, press, _| {
+            let presets = actions::snooze_presets(s);
+            actions::apply(
+                s,
+                Event::OpenMenu {
+                    thread: menu_id.clone(),
+                    at: [press.x, press.y],
+                    presets,
+                },
+            );
+        })
+        .on_double_press(move |s: &mut AppState| {
+            actions::apply(
+                s,
+                Event::StartRename {
+                    thread: rename_id.clone(),
+                    title: rename_title.clone(),
+                },
+            );
+        })
+        .on_key(move |s: &mut AppState, event, _| {
+            if event.key != Key::Function(2) || event.mods != Mods::default() {
+                return false;
+            }
+            actions::apply(
+                s,
+                Event::StartRename {
+                    thread: key_id.clone(),
+                    title: key_title.clone(),
+                },
+            );
+            true
+        });
     if active {
         // `resolveSidebarRowAccessibility`'s `aria-current="page"`.
         out = out.current(Current::Page);
@@ -172,6 +225,7 @@ pub fn card(s: &AppState, t: &Thread, layout: &Layout) -> El {
     let p = palette(s.dark);
     let r = info(s, t);
     let now = s.model.now_ms;
+    let show_controls = actions::controls_visible(s, &t.id);
     let title_line = [Line::Top, Line::Middle, Line::Bottom]
         .into_iter()
         .find(|&l| layout.line(l).iter().any(|t| t.id == ItemId::Title))
@@ -212,7 +266,7 @@ pub fn card(s: &AppState, t: &Thread, layout: &Layout) -> El {
                     .font(tnum(type_scale::XS))
                     .color(secondary(&p)),
             }),
-            ItemId::Title => Some(title(&p, t, &r)),
+            ItemId::Title => Some(title(s, &p, t, &r)),
             // Branch is hidden in the default layout; terminals, subagents, pull requests and
             // issues have no data in the model yet.
             _ => None,
@@ -256,20 +310,7 @@ pub fn card(s: &AppState, t: &Thread, layout: &Layout) -> El {
     }
     let mut top = row().w_full().h(20.0).gap(6.0).center_y().child(left);
     if slot_time.is_some() {
-        let slot = match &r.top {
-            Some(status) => status_node(&p, status, 16.0),
-            None => text(compact_time(now, t.updated_at_ms))
-                .font(tnum(type_scale::XS))
-                .color(secondary(&p)),
-        };
-        top = top.child(
-            row()
-                .min_w(32.0)
-                .h(20.0)
-                .justify_end()
-                .center_y()
-                .child(slot),
-        );
+        top = top.child(card_status_slot(s, &p, t, &r, now, show_controls));
     }
 
     let line = |tokens: &[Token]| -> El {
@@ -301,8 +342,44 @@ pub fn card(s: &AppState, t: &Thread, layout: &Layout) -> El {
     col().w_full().py(2.0).child(card)
 }
 
-/// The card's title: medium unless the row recedes, which also dims it to 75%.
-fn title(p: &Palette, t: &Thread, r: &RowInfo) -> El {
+/// The card's corner slot: the status (or activity time), which the pointer swaps for the row's
+/// hover controls. Upstream `statusInSlot` in `SidebarThreadRow`: a 32 pt minimum so the controls
+/// hang left from a stable right edge.
+fn card_status_slot(
+    s: &AppState,
+    p: &Palette,
+    t: &Thread,
+    r: &RowInfo,
+    now: i64,
+    show_controls: bool,
+) -> El {
+    let slot = match &r.top {
+        Some(status) => status_node(p, status, 16.0),
+        None => text(compact_time(now, t.updated_at_ms))
+            .font(tnum(type_scale::XS))
+            .color(secondary(p)),
+    };
+    // A Woke status is a button that stays put; every other status and time gives way.
+    let hidden = show_controls && !r.woke;
+    let time = slot.group_opacity(if hidden { 0.0 } else { 1.0 }, 0.0);
+    let controls = row_controls::card_controls(s, p, t)
+        .group_opacity(if show_controls { 1.0 } else { 0.0 }, 1.0)
+        .pin(None, Some(0.0), Some(0.0), Some(0.0))
+        .mr(-8.0);
+    row()
+        .min_w(32.0)
+        .h(20.0)
+        .justify_end()
+        .center_y()
+        .child(time)
+        .child(controls)
+}
+
+/// The card's title, or its inline rename field while `State::Renaming` names this thread.
+fn title(s: &AppState, p: &Palette, t: &Thread, r: &RowInfo) -> El {
+    if actions::rename_active(s, &t.id) {
+        return rename::input(s, p, t);
+    }
     let font = if r.recede {
         type_scale::SM
     } else {
@@ -327,6 +404,7 @@ pub fn slim(s: &AppState, t: &Thread, section: Section) -> El {
     let r = info(s, t);
     let now = s.model.now_ms;
     let settled_row = section == Section::Settled;
+    let show_controls = actions::controls_visible(s, &t.id);
     let mut row_el = row().w_full().h(36.0).px(ROW_INSET).gap(10.0).center_y();
     if let Some(project) = r.project {
         // Faded (upstream also greys it) until hovered, unless it is the open thread.
@@ -352,15 +430,19 @@ pub fn slim(s: &AppState, t: &Thread, section: Section) -> El {
     } else {
         type_scale::SM_MEDIUM
     };
-    row_el = row_el.child(
-        text(t.title.clone())
-            .font(font)
-            .color(color)
-            .opacity(dim)
-            .truncate()
-            .grow(1.0)
-            .min_w(48.0),
-    );
+    if actions::rename_active(s, &t.id) {
+        row_el = row_el.child(rename::input(s, &p, t));
+    } else {
+        row_el = row_el.child(
+            text(t.title.clone())
+                .font(font)
+                .color(color)
+                .opacity(dim)
+                .truncate()
+                .grow(1.0)
+                .min_w(48.0),
+        );
+    }
     if t.pinned_at_ms.is_some() {
         row_el = row_el.child(pin(&p));
     }
@@ -394,13 +476,23 @@ pub fn slim(s: &AppState, t: &Thread, section: Section) -> El {
                 .color(secondary(&p))
         }
     };
+    let controls = match section {
+        Section::Snoozed => row_controls::snoozed_controls(&p, t),
+        _ => row_controls::settled_controls(&p, t),
+    }
+    .group_opacity(if show_controls { 1.0 } else { 0.0 }, 1.0)
+    .pin(None, Some(0.0), Some(0.0), Some(0.0))
+    .mr(-4.0);
+    let hidden = show_controls && !r.woke;
+    let trailing = trailing.group_opacity(if hidden { 0.0 } else { 1.0 }, 0.0);
     row_el = row_el.child(
         row()
             .min_w(32.0)
             .h(24.0)
             .justify_end()
             .center_y()
-            .child(trailing),
+            .child(trailing)
+            .child(controls),
     );
     let label = accessibility_label(
         &t.title,
