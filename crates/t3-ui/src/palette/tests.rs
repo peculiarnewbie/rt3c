@@ -77,6 +77,8 @@ fn matches_chromium() {
         (d.root_sidebar.muted_fg, "#a1a1a1"),
         (d.root_sidebar.icon, "#8b8b8b"),
         (d.root_sidebar.secondary_label, "#a1a1a1"),
+        (d.diff_addition_fg, "#00d492"),
+        (d.diff_deletion_fg, "#ff6467"),
     ];
     let l = palette(false);
     let light = [
@@ -131,6 +133,8 @@ fn matches_chromium() {
         (l.root_sidebar.muted_fg, "#71717b"),
         (l.root_sidebar.icon, "#85868e"),
         (l.root_sidebar.secondary_label, "#71717b"),
+        (l.diff_addition_fg, "#007a55"),
+        (l.diff_deletion_fg, "#c10007"),
     ];
     for (got, want) in cases.into_iter().chain(light) {
         assert_eq!(hex(got), want);
@@ -168,6 +172,9 @@ fn matches_chromium() {
             ("glass.focus_border", g.focus_border),
             ("glass.toast_close", g.toast_close),
             ("glass.toast_close_border", g.toast_close_border),
+            ("details.row_ink", p.details.row_ink),
+            ("details.row_hover", p.details.row_hover),
+            ("details.divider", p.details.divider),
             ("composer.surface", k.surface),
             ("composer.outline", k.outline),
             ("composer.hover", k.hover),
@@ -240,6 +247,9 @@ fn matches_chromium() {
         ("glass.focus_border", "#373737"),
         ("glass.toast_close", "#111111"),
         ("glass.toast_close_border", "#1c1c1c"),
+        ("details.row_ink", "#c6c6c6"),
+        ("details.row_hover", "#212121"),
+        ("details.divider", "#1b1b1b"),
         ("composer.surface", "#0e0e0e"),
         ("composer.outline", "#1a1a1a"),
         ("composer.hover", "#171717"),
@@ -299,6 +309,9 @@ fn matches_chromium() {
         ("glass.focus_border", "#d5d5d6"),
         ("glass.toast_close", "#ffffff"),
         ("glass.toast_close_border", "#efeff1"),
+        ("details.row_ink", "#464649"),
+        ("details.row_hover", "#f6f6f6"),
+        ("details.divider", "#ededef"),
         ("composer.surface", "#fefefe"),
         ("composer.outline", "#eaeaea"),
         ("composer.hover", "#f4f4f5"),

@@ -102,9 +102,19 @@ fn open_in(ctx: &Ctx) -> El {
     let name = editor.map_or("Open in editor".to_owned(), |e| {
         format!("Open in {}", editor_label(e))
     });
+    // `editorIconOptions`: a brand mark is `text-foreground`, the generic file manager (off
+    // macOS and Windows) `text-muted-foreground`. Marks rt3c lacks (VS Code, VS Code Insiders,
+    // VSCodium, Antigravity and the JetBrains IDEs aren't plain SVG shapes) keep the fallback.
+    let brand = |mark: &'static rune::Icon| icon(mark, 16.0).color(p.fg);
     let mark = match editor {
-        Some("cursor") => icon(&icons::CURSOR_EDITOR, 16.0).color(p.fg),
-        // TODO(t3-ui): the other editors' brand marks (`editorIcons.ts`).
+        Some("cursor") => brand(&icons::CURSOR_EDITOR),
+        Some("trae") => brand(&icons::TRAE_EDITOR),
+        Some("kiro") => brand(&icons::KIRO_EDITOR),
+        Some("zed") => brand(&icons::ZED_EDITOR),
+        Some("devin") => brand(&icons::DEVIN_EDITOR),
+        Some("file-manager") => {
+            row_icon("thread-details/open-in-icon".into(), &icons::FOLDER_CLOSED, p)
+        }
         _ => row_icon("thread-details/open-in-icon".into(), &icons::SQUARE_ARROW_OUT_UP_RIGHT, p),
     };
     let thread = ctx.thread.id.clone();
@@ -227,13 +237,21 @@ fn git(ctx: &Ctx) -> Vec<El> {
         status.is_some_and(|g| g.is_default_ref),
         status.is_some_and(|g| g.has_primary_remote),
     );
+    // `sourceControlIcon`: the host's mark, or `PullRequestGlyph.pullRequest` for a host with
+    // none. rt3c has only GitHub's; other hosts' marks fall back to the glyph.
+    let source_control = match status.and_then(|g| g.provider_kind.as_deref()) {
+        Some("github") => &icons::GITHUB,
+        _ => &icons::PULL_REQUEST,
+    };
+    // `GitQuickActionIcon`: commit is the commit mark, push and commit & push the upload,
+    // the pull request actions the host's mark.
     let mark = match quick.kind {
-        GitQuickActionKind::OpenPublish | GitQuickActionKind::Push => &icons::CLOUD_UPLOAD,
+        GitQuickActionKind::OpenPublish
+        | GitQuickActionKind::Push
+        | GitQuickActionKind::CommitPush => &icons::CLOUD_UPLOAD,
         GitQuickActionKind::RunPull => &icons::CLOUD_DOWNLOAD,
-        GitQuickActionKind::Commit | GitQuickActionKind::CommitPush => &icons::GIT_COMMIT,
-        GitQuickActionKind::CommitPushPr => &icons::CLOUD_UPLOAD,
-        // TODO(t3-ui): the source control provider's mark (`sourceControlIcon`).
-        GitQuickActionKind::CreatePr => &icons::PULL_REQUEST,
+        GitQuickActionKind::Commit => &icons::GIT_COMMIT,
+        GitQuickActionKind::CommitPushPr | GitQuickActionKind::CreatePr => source_control,
         GitQuickActionKind::ShowHint => match quick.label.as_str() {
             "Push" => &icons::CLOUD_UPLOAD,
             "Commit" => &icons::GIT_COMMIT,
@@ -276,8 +294,7 @@ fn changes(ctx: &Ctx, status: Option<&t3_kernel::GitStatus>) -> El {
         None => "Uncommitted".to_owned(),
         Some(r) => format!("vs {r}"),
     });
-    // TODO(t3-ui): `text-diff-addition-foreground` / `text-diff-deletion-foreground`; the
-    // success and destructive inks are the closest.
+    // `text-diff-addition-foreground` / `text-diff-deletion-foreground`.
     let count = |key: &str, sign: &str, n: u64, live: rune::Color| {
         text(format!("{sign}{}", format_diff_count(n)))
             .key(format!("thread-details/changes-{key}"))
@@ -314,8 +331,8 @@ fn changes(ctx: &Ctx, status: Option<&t3_kernel::GitStatus>) -> El {
             .key("thread-details/changes-counts")
             .pl(8.0)
             .gap(8.0)
-            .child(count("added", "+", totals.insertions, p.success_fg))
-            .child(count("removed", "-", totals.deletions, p.destructive_fg)),
+            .child(count("added", "+", totals.insertions, p.diff_addition_fg))
+            .child(count("removed", "-", totals.deletions, p.diff_deletion_fg)),
     );
     let thread = ctx.thread.id.clone();
     rows::button_row(

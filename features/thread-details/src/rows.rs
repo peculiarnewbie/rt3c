@@ -19,23 +19,17 @@ const SIDE_W: f32 = 32.0;
 const RADIUS: f32 = 8.0;
 
 /// `text-[13px] font-medium`.
-// TODO(t3-ui): a 13 px medium style (`text-[13px] font-medium`); this is `SM_TIGHT` at 500.
-pub const LABEL: TextStyle = TextStyle {
-    weight: 500.0,
-    ..type_scale::SM_TIGHT
-};
+pub const LABEL: TextStyle = type_scale::SM_TIGHT_MEDIUM;
 
 /// The rows' ink, `text-foreground/80`.
-// TODO(t3-ui): `text-foreground/80`; the foreground at 80% alpha here.
 pub fn ink(p: &Palette) -> rune::Color {
-    p.fg.alpha(0.8)
+    p.details.row_ink
 }
 
 /// The resting-transparent rows' pointer fill: `hover:bg-black/[0.035]`,
 /// `dark:hover:bg-white/[0.08]` over the card.
-// TODO(t3-ui): the details rows' hover fill; `card_edge` is the closest flattened token.
 pub fn hover(p: &Palette) -> rune::Color {
-    p.card_edge
+    p.details.row_hover
 }
 
 /// A muted 16 pt row icon (`THREAD_DETAILS_PANEL_ICON_CLASS`).

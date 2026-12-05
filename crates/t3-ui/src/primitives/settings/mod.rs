@@ -22,7 +22,7 @@ mod themes;
 pub use preview::{WireframePanes, theme_preview_button, wireframe};
 pub use themes::{Appearance, ThemePreviewColors, ThemeSwatch, built_in_themes, colors_of};
 
-use rune::{El, Icon, ScrollSpec, TextStyle, col, el, icon, row, text};
+use rune::{El, Icon, ScrollSpec, col, el, icon, row, text};
 
 use crate::{Palette, type_scale};
 
@@ -129,12 +129,8 @@ impl<'a> Section<'a> {
                         text(self.title.clone())
                             .key(format!("{}/title", self.key))
                             .role("heading")
-                            // TODO(t3-ui): `text-base font-semibold` (16 pt/600); type_scale stops
-                            // at 16 pt/400 (`BASE`) and 14 pt/600 (`TITLE`).
-                            .font(TextStyle {
-                                weight: 600.0,
-                                ..type_scale::BASE
-                            })
+                            // `text-base font-semibold`.
+                            .font(type_scale::BASE_SEMIBOLD)
                             .color(p.fg),
                     ),
             );
