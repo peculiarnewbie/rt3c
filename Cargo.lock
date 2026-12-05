@@ -2942,6 +2942,7 @@ dependencies = [
  "t3-feature-settings-shell",
  "t3-feature-sidebar",
  "t3-feature-sidebar-chrome",
+ "t3-feature-thread-details",
  "t3-feature-timeline-messages",
  "t3-kernel",
  "t3-runtime",
@@ -3771,6 +3772,15 @@ dependencies = [
 
 [[package]]
 name = "t3-feature-sidebar-chrome"
+version = "0.0.1"
+dependencies = [
+ "rune",
+ "t3-kernel",
+ "t3-ui",
+]
+
+[[package]]
+name = "t3-feature-thread-details"
 version = "0.0.1"
 dependencies = [
  "rune",

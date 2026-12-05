@@ -210,6 +210,7 @@ pub fn poll(s: &mut AppState, _now: f64, _tx: &mut Tx) -> bool {
                     s.model.work_log.clear();
                     s.model.approvals.clear();
                     s.model.turn_diffs.clear();
+                    s.model.git_status = None;
                     handle.select_thread(Some(id.clone()));
                 }
                 s.route = Route::Thread(id);
@@ -217,7 +218,7 @@ pub fn poll(s: &mut AppState, _now: f64, _tx: &mut Tx) -> bool {
             Intent::OpenSettings => s.route = Route::Settings { page: "General" },
             Intent::CloseSettings => s.route = Route::Home,
             Intent::ToggleSidebar => s.sidebar_open = !s.sidebar_open,
-            Intent::ToggleRightPanel => s.right_panel_open = !s.right_panel_open,
+            Intent::ToggleRightPanel => set_right_panel_open(s, !s.right_panel_open),
             Intent::SetTheme(mode) => set_theme(s, mode),
             intent @ (Intent::NewThread { .. }
             | Intent::SendMessage { .. }
@@ -233,14 +234,51 @@ pub fn poll(s: &mut AppState, _now: f64, _tx: &mut Tx) -> bool {
             }
             Intent::OpenDiff { turn, file } => {
                 s.diff = t3_kernel::DiffSelection { turn, file };
-                s.right_panel_open = true;
+                set_right_panel_open(s, true);
             }
-            Intent::CloseDiff => s.right_panel_open = false,
+            Intent::CloseDiff => set_right_panel_open(s, false),
+            Intent::ToggleThreadPanel {
+                thread,
+                presentation,
+            } => s.update_thread_panel(&thread, |v| v.set(presentation, !v.open(presentation))),
+            Intent::SetThreadPanelOpen {
+                thread,
+                presentation,
+                open,
+            } => s.update_thread_panel(&thread, |v| v.set(presentation, open)),
+            // TODO(intents): the thread details card's actions need RPCs rt3c doesn't send yet
+            // (`shell.openInEditor`, the project script editor and `terminal.*`, the git publish
+            // dialog and `vcs.*`, the branch-range changes surface). Upstream runs them; here
+            // they do nothing.
+            Intent::OpenInEditor { .. }
+            | Intent::AddProjectScript { .. }
+            | Intent::RunProjectScript { .. }
+            | Intent::RunGitQuickAction { .. }
+            | Intent::OpenChanges(_) => {}
             Intent::SelectDiffTurn(turn) => s.diff = t3_kernel::DiffSelection { turn, file: None },
             Intent::SelectDiffFile(file) => s.diff.file = file,
         }
     }
     true
+}
+
+/// Opens or closes the right panel. Upstream's `updateThread` also moves the selected thread's
+/// details card between presentations: opening the panel closes its popover card, and closing
+/// the panel reopens the card inline when only the popover had it open.
+fn set_right_panel_open(s: &mut AppState, open: bool) {
+    if s.right_panel_open == open {
+        return;
+    }
+    s.right_panel_open = open;
+    if let Some(thread) = s.selected_thread().cloned() {
+        s.update_thread_panel(&thread, |v| {
+            if open {
+                v.popover_open = false;
+            } else if v.popover_open && !v.inline_open {
+                v.inline_open = true;
+            }
+        });
+    }
 }
 
 #[cfg(test)]

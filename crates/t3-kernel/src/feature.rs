@@ -13,6 +13,11 @@ pub enum Region {
     Composer,
     /// Optional right column: diff, files, preview.
     RightPanel,
+    /// Floats over the chat canvas: the area under the chat header that holds the timeline and
+    /// the composer (upstream `ChatCanvas`). The shell lays it over that area with nothing in
+    /// flow, so a feature pins itself (`El::pin`) inside it, as upstream's thread details card
+    /// sits `absolute` at the canvas's top right. Its size is [`crate::canvas::CANVAS_KEY`]'s.
+    ChatOverlay,
     /// Drawn over everything when open (dialogs, palette). Return `None` from `view` when closed.
     Overlay,
     /// A page in Settings, listed in the settings sidebar under `title`.

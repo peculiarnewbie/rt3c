@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 
 use t3_kernel::{
-    Model, ModelSelection, Project, ProjectId, ProviderInstance, ProviderInstanceId, ProviderModel,
+    Model, ModelSelection, Project, ProjectId, ProjectScript, ProviderInstance, ProviderInstanceId, ProviderModel,
     ProviderStatus, Thread, ThreadId, ThreadStatus,
 };
 use t3_wire::types::{
@@ -26,9 +26,11 @@ mod thread;
 #[cfg(test)]
 mod thread_tests;
 mod tool;
+mod vcs;
 mod work;
 
 pub use thread::apply_thread_item;
+pub use vcs::{CwdIndex, apply_vcs_event};
 
 /// Metadata extracted from `ServerConfig` and shell items that the runtime needs alongside `Model`.
 #[derive(Clone, Debug, Default)]
@@ -56,6 +58,12 @@ pub fn apply_server_config(model: &mut Model, meta: &mut ProjectionMeta, config:
     for p in &config.providers {
         *driver_counts.entry(p.driver.as_str()).or_default() += 1;
     }
+
+    model.available_editors = config
+        .available_editors
+        .iter()
+        .map(|e| e.as_str().to_owned())
+        .collect();
 
     meta.provider_drivers.clear();
     model.providers = config
@@ -124,6 +132,7 @@ pub fn apply_shell_item(
             if snap.resolved_repository_identity_roots.is_some() {
                 // Enrichment snapshot carries updated project metadata (and empty threads); merge.
                 for p in &snap.snapshot.projects {
+                    set_project_scripts(model, p);
                     let proj = project_from_shell(p);
                     if let Some(slot) = model.projects.iter_mut().find(|x| x.id == proj.id) {
                         *slot = proj;
@@ -141,6 +150,10 @@ pub fn apply_shell_item(
                     }
                 }
             } else {
+                model.project_scripts.clear();
+                for p in &snap.snapshot.projects {
+                    set_project_scripts(model, p);
+                }
                 model.projects = snap
                     .snapshot
                     .projects
@@ -160,6 +173,7 @@ pub fn apply_shell_item(
             }
         }
         OrchestrationV2ShellStreamItem::ProjectUpdated(ev) => {
+            set_project_scripts(model, &ev.project);
             let proj = project_from_shell(&ev.project);
             if let Some(slot) = model.projects.iter_mut().find(|p| p.id == proj.id) {
                 *slot = proj;
@@ -169,6 +183,7 @@ pub fn apply_shell_item(
         }
         OrchestrationV2ShellStreamItem::ProjectRemoved(ev) => {
             let id = ProjectId(ev.project_id.clone());
+            model.project_scripts.retain(|(p, _)| *p != id);
             model.projects.retain(|p| p.id != id);
         }
         OrchestrationV2ShellStreamItem::ThreadUpdated(ev) => {
@@ -195,6 +210,24 @@ fn project_from_shell(p: &OrchestrationProjectShell) -> Project {
         id: ProjectId(p.id.clone()),
         name: p.title.clone(),
         path: p.workspace_root.clone(),
+    }
+}
+
+/// The project's scripts (`OrchestrationProjectShell.scripts`) into `model.project_scripts`.
+fn set_project_scripts(model: &mut Model, p: &OrchestrationProjectShell) {
+    let id = ProjectId(p.id.clone());
+    let scripts: Vec<ProjectScript> = p
+        .scripts
+        .iter()
+        .map(|s| ProjectScript {
+            id: s.id.clone(),
+            name: s.name.clone(),
+            icon: s.icon.as_str().to_owned(),
+        })
+        .collect();
+    match model.project_scripts.iter_mut().find(|(k, _)| *k == id) {
+        Some(slot) => slot.1 = scripts,
+        None => model.project_scripts.push((id, scripts)),
     }
 }
 
@@ -263,6 +296,7 @@ fn thread_from_shell(t: &OrchestrationV2ThreadShell, meta: &ProjectionMeta) -> T
             provider: ProviderInstanceId(t.model_selection.instance_id.clone()),
             model: t.model_selection.model.clone(),
         }),
+        worktree_path: t.worktree_path.clone(),
     }
 }
 

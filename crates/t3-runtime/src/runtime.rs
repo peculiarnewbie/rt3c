@@ -16,6 +16,7 @@ use t3_wire::support::Empty;
 use t3_wire::types::{
     OrchestrationV2ShellStreamItem, OrchestrationV2SubscribeShellInput,
     OrchestrationV2SubscribeThreadInput, OrchestrationV2ThreadStreamItem, ServerConfig,
+    VcsStatusStreamEvent,
 };
 use t3_wire::{
     Auth, ConnectOptions, RpcSession, RpcStream, SessionError, TokenExchangeOptions,
@@ -23,7 +24,11 @@ use t3_wire::{
 };
 
 use crate::commands::intent_to_command;
-use crate::project::{ProjectionMeta, apply_server_config, apply_shell_item, apply_thread_item};
+use crate::vcs_stream::{VcsStream, sync_vcs_stream};
+use crate::project::{
+    CwdIndex, ProjectionMeta, apply_server_config, apply_shell_item, apply_thread_item,
+    apply_vcs_event,
+};
 pub use crate::supervisor::ConnectionPhase;
 use crate::supervisor::{Effect, Event, FailureKind, State, step};
 
@@ -62,6 +67,11 @@ enum RuntimeUpdate {
     Thread {
         thread_id: ThreadId,
         item: Box<OrchestrationV2ThreadStreamItem>,
+    },
+    /// A `subscribeVcsStatus` event for `thread_id`'s folder.
+    Vcs {
+        thread_id: ThreadId,
+        event: Box<VcsStatusStreamEvent>,
     },
 }
 
@@ -205,6 +215,12 @@ impl RuntimeHandle {
                         changed = true;
                     }
                 }
+                RuntimeUpdate::Vcs { thread_id, event } => {
+                    if selected.as_ref() == Some(&thread_id) {
+                        model.git_status = Some(apply_vcs_event(model.git_status.as_ref(), &event));
+                        changed = true;
+                    }
+                }
             }
         }
         if changed {
@@ -226,6 +242,9 @@ async fn run_supervisor_loop(
     let mut active_session: Option<(u64, RpcSession)> = None;
     let mut shell_stream: Option<RpcStream<rpc::OrchestrationSubscribeShell>> = None;
     let mut thread_stream: Option<(ThreadId, RpcStream<rpc::OrchestrationSubscribeThread>)> = None;
+    // The selected thread's checkout status, on the folder `cwds` says it runs in.
+    let mut cwds = CwdIndex::default();
+    let mut vcs_stream: Option<VcsStream> = None;
     let mut retry_delay: Option<Duration> = None;
     // A pairing credential is single-use: after the first `/oauth/token` exchange this holds the
     // resulting access token so reconnects don't replay the pairing credential.
@@ -248,6 +267,11 @@ async fn run_supervisor_loop(
     });
 
     loop {
+        if active_session.is_none() {
+            vcs_stream = None;
+        } else if let Some((_, session)) = &active_session {
+            sync_vcs_stream(session, &cwds, selected_thread.as_ref(), &mut vcs_stream).await;
+        }
         if let Some(generation) = pending_connect.take() {
             match establish_session(&config.base_url, &mut auth, connected_once).await {
                 Ok((session, server_cfg, shell)) => {
@@ -294,6 +318,7 @@ async fn run_supervisor_loop(
             Cmd(Option<RuntimeCmd>),
             Shell(Option<Result<OrchestrationV2ShellStreamItem, t3_wire::RpcError<t3_wire::types::OrchestrationSubscribeShellError>>>),
             Thread(Option<(ThreadId, Option<Result<OrchestrationV2ThreadStreamItem, t3_wire::RpcError<t3_wire::types::OrchestrationSubscribeThreadError>>>)>),
+            Vcs(Option<Result<VcsStatusStreamEvent, t3_wire::RpcError<t3_wire::types::SubscribeVcsStatusError>>>),
             RetryFired,
         }
 
@@ -321,12 +346,21 @@ async fn run_supervisor_loop(
             }
             .fuse();
 
-            futures_util::pin_mut!(retry_fut, shell_next, thread_next);
+            let vcs_next = async {
+                match vcs_stream.as_mut().and_then(VcsStream::stream_mut) {
+                    Some(stream) => stream.next().await,
+                    None => futures_util::future::pending().await,
+                }
+            }
+            .fuse();
+
+            futures_util::pin_mut!(retry_fut, shell_next, thread_next, vcs_next);
 
             select_biased! {
                 cmd = cmd_rx.next().fuse() => LoopTick::Cmd(cmd),
                 item = shell_next => LoopTick::Shell(item),
                 item = thread_next => LoopTick::Thread(item),
+                item = vcs_next => LoopTick::Vcs(item),
                 _ = retry_fut => LoopTick::RetryFired,
             }
         };
@@ -408,6 +442,7 @@ async fn run_supervisor_loop(
                 Some(Ok(shell_item)) => {
                     let mut scratch = Model::default();
                     apply_shell_item(&mut scratch, &mut meta, &shell_item);
+                    cwds.apply(&shell_item);
                     upd_tx.send(RuntimeUpdate::Shell(Box::new(shell_item)));
                 }
                 Some(Err(err)) => {
@@ -456,6 +491,18 @@ async fn run_supervisor_loop(
                     }
                 }
             }
+            LoopTick::Vcs(item) => match (item, &vcs_stream) {
+                (Some(Ok(event)), Some(v)) => upd_tx.send(RuntimeUpdate::Vcs {
+                    thread_id: v.thread().clone(),
+                    event: Box::new(event),
+                }),
+                // An ended or failed stream stays closed until the thread or its folder changes.
+                _ => {
+                    if let Some(v) = vcs_stream.as_mut() {
+                        v.close();
+                    }
+                }
+            },
             LoopTick::RetryFired => {
                 retry_delay = None;
                 let effects = step(&mut state, Event::RetryTimerFired);

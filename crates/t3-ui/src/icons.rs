@@ -291,6 +291,119 @@ pub static GIT_BRANCH: Icon = Icon {
     body: "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 6a9 9 0 0 0-9 9V3\"/><circle cx=\"18\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/></svg>",
 };
 
+// The thread details card and the chat header's panel layout controls (`ThreadDetailsPanel.tsx`,
+// `PanelLayoutControls.tsx`).
+
+/// Lucide `square-menu`: the thread details toggle.
+pub static SQUARE_MENU: Icon = Icon {
+    name: "square-menu",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 8h10"/><path d="M7 12h10"/><path d="M7 16h10"/></g>"#,
+};
+
+/// Lucide `panel-bottom`: the terminal drawer toggle.
+pub static PANEL_BOTTOM: Icon = Icon {
+    name: "panel-bottom",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/></g>"#,
+};
+
+/// Lucide `panel-right`: the right panel toggle.
+pub static PANEL_RIGHT: Icon = Icon {
+    name: "panel-right",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></g>"#,
+};
+
+/// Lucide `cloud-upload`: Publish repository and push.
+pub static CLOUD_UPLOAD: Icon = Icon {
+    name: "cloud-upload",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17 4-4 4 4"/></g>"#,
+};
+
+/// Lucide `cloud-download`: Pull.
+pub static CLOUD_DOWNLOAD: Icon = Icon {
+    name: "cloud-download",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8l-4-4"/><path d="m12 21 4-4"/><path d="M4.393 15.269A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.436 8.284"/></g>"#,
+};
+
+/// Lucide `git-commit-horizontal`: Commit.
+pub static GIT_COMMIT: Icon = Icon {
+    name: "git-commit-horizontal",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M3 12h6"/><path d="M15 12h6"/></g>"#,
+};
+
+/// Lucide `git-branch-plus`: Initialize Git.
+pub static GIT_BRANCH_PLUS: Icon = Icon {
+    name: "git-branch-plus",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12"/><path d="M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M15 6a9 9 0 0 0-9 9"/><path d="M18 15v6"/><path d="M21 18h-6"/></g>"#,
+};
+
+/// Lucide `square-arrow-out-up-right`: Open in editor with no editor available.
+pub static SQUARE_ARROW_OUT_UP_RIGHT: Icon = Icon {
+    name: "square-arrow-out-up-right",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></g>"#,
+};
+
+/// Lucide `folder-git`: a thread's own worktree.
+pub static FOLDER_GIT: Icon = Icon {
+    name: "folder-git",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="2"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M14 13h3"/><path d="M7 13h3"/></g>"#,
+};
+
+/// Lucide `play`: the default project script icon.
+pub static PLAY: Icon = Icon {
+    name: "play",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></g>"#,
+};
+
+/// Lucide `list-checks`: a lint script.
+pub static LIST_CHECKS: Icon = Icon {
+    name: "list-checks",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></g>"#,
+};
+
+/// Lucide `hammer`: a build script.
+pub static HAMMER: Icon = Icon {
+    name: "hammer",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"/><path d="m18 15 4-4"/><path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"/></g>"#,
+};
+
+/// Lucide `bug`: a debug script.
+pub static BUG: Icon = Icon {
+    name: "bug",
+    view: 24.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-9"/><path d="M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4z"/><path d="M14.12 3.88 16 2"/><path d="M21 21a4 4 0 0 0-3.81-4"/><path d="M21 5a4 4 0 0 1-3.55 3.97"/><path d="M22 13h-4"/><path d="M3 21a4 4 0 0 1 3.81-4"/><path d="M3 5a4 4 0 0 0 3.55 3.97"/><path d="M6 13H2"/><path d="m8 2 1.88 1.88"/><path d="M9 7.13V6a3 3 0 1 1 6 0v1.13"/></g>"#,
+};
+
+/// `CursorIcon` in `Icons.tsx`: the Cursor editor's mark. Upstream fills it `#26251E` in light
+/// and `#EDECEC` in dark; here it takes the element's colour.
+pub static CURSOR_EDITOR: Icon = Icon::svg(
+    "cursor-editor",
+    r#"<svg viewBox="0 0 466.73 532.09"><path fill="currentColor" d="M457.43,125.94L244.42,2.96c-6.84-3.95-15.28-3.95-22.12,0L9.3,125.94c-5.75,3.32-9.3,9.46-9.3,16.11v247.99c0,6.65,3.55,12.79,9.3,16.11l213.01,122.98c6.84,3.95,15.28,3.95,22.12,0l213.01-122.98c5.75-3.32,9.3-9.46,9.3-16.11v-247.99c0-6.65-3.55-12.79-9.3-16.11h-.01ZM444.05,151.99l-205.63,356.16c-1.39,2.4-5.06,1.42-5.06-1.36v-233.21c0-4.66-2.49-8.97-6.53-11.31L24.87,145.67c-2.4-1.39-1.42-5.06,1.36-5.06h411.26c5.84,0,9.49,6.33,6.57,11.39h-.01Z"/></svg>"#,
+);
+
+/// `ScriptIcon`: the mark for a `ProjectScriptIcon`.
+pub fn script(icon: &str) -> &'static Icon {
+    match icon {
+        "test" => &FLASK_CONICAL,
+        "lint" => &LIST_CHECKS,
+        "configure" => &WRENCH,
+        "build" => &HAMMER,
+        "debug" => &BUG,
+        _ => &PLAY,
+    }
+}
+
 /// Lucide `shield-check`: Sharing & access.
 pub static SHIELD_CHECK: Icon = Icon {
     name: "shield-check",

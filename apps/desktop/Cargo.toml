@@ -30,6 +30,7 @@ t3-feature-settings-keybindings = { path = "../../features/settings-keybindings"
 t3-feature-settings-shell = { path = "../../features/settings-shell" }
 t3-feature-sidebar = { path = "../../features/sidebar" }
 t3-feature-sidebar-chrome = { path = "../../features/sidebar-chrome" }
+t3-feature-thread-details = { path = "../../features/thread-details" }
 t3-feature-timeline-messages = { path = "../../features/timeline-messages" }
 # features end
 

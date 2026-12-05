@@ -7,9 +7,11 @@ mod approval;
 mod approval_text;
 mod diff;
 mod diff_order;
+mod git_status;
 mod model_search;
 mod provider;
 mod thought;
+mod thread_details;
 mod timeline;
 mod unicode_sets;
 mod work_log;
@@ -17,6 +19,8 @@ mod work_log;
 pub use approval::*;
 pub use approval_text::*;
 pub use diff::*;
+pub use git_status::*;
+pub use thread_details::*;
 pub use diff_order::{diff_file_tree_positions, order_diff_files_for_review};
 pub use model_search::{SearchableModel, rank_model_search, score_model_search};
 pub use provider::*;
@@ -110,6 +114,8 @@ pub struct Thread {
     /// The model the thread runs, picked in the composer; `None` uses the default
     /// ([`Model::selected_model`]).
     pub model: Option<ModelSelection>,
+    /// The thread's own worktree (`worktreePath`); `None` runs in the project folder.
+    pub worktree_path: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,6 +149,14 @@ pub struct Model {
     pub providers: Vec<ProviderInstance>,
     /// Wall-clock "now" in Unix ms, fixed in fixtures so snapshots are stable.
     pub now_ms: i64,
+    /// The selected thread's checkout (`subscribeVcsStatus` on its worktree or project folder);
+    /// `None` until the server reports it.
+    pub git_status: Option<GitStatus>,
+    /// The editors the server can open a folder in (`ServerConfig.availableEditors`, `EditorId`
+    /// strings such as `cursor`).
+    pub available_editors: Vec<String>,
+    /// Each project's scripts (`OrchestrationProjectShell.scripts`), by project.
+    pub project_scripts: Vec<(ProjectId, Vec<ProjectScript>)>,
 }
 
 impl Model {
@@ -184,6 +198,14 @@ impl Model {
 
     pub fn turn_diff(&self, run: &RunId) -> Option<&TurnDiff> {
         self.turn_diffs.iter().find(|t| &t.run == run)
+    }
+
+    /// `project`'s scripts (none for a project the server sent none for).
+    pub fn scripts_of(&self, project: &ProjectId) -> &[ProjectScript] {
+        self.project_scripts
+            .iter()
+            .find(|(id, _)| id == project)
+            .map_or(&[], |(_, scripts)| scripts.as_slice())
     }
 
     pub fn threads_in<'a>(&'a self, project: &'a ProjectId) -> impl Iterator<Item = &'a Thread> {

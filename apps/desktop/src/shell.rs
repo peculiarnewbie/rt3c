@@ -12,10 +12,14 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     if s.route == t3_kernel::Route::Gallery {
         return gallery(s);
     }
-    let mut main = col().key("main").grow(1.0).min_w(0.0).h_full().fill(p.bg);
-    for region in [Region::ChatHeader, Region::Timeline, Region::Composer] {
-        main = main.child(region_view(s, cx, region));
-    }
+    let main = col()
+        .key("main")
+        .grow(1.0)
+        .min_w(0.0)
+        .h_full()
+        .fill(p.bg)
+        .child(region_view(s, cx, Region::ChatHeader))
+        .child(chat_canvas(s, cx));
     let mut body = row().key("shell").w_full().h_full().fill(p.bg);
     if s.sidebar_open {
         body = body.child(
@@ -48,6 +52,36 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         }
     }
     root
+}
+
+/// The chat canvas under the header (upstream `ChatCanvas`): the timeline and the composer, with
+/// [`Region::ChatOverlay`] laid over both. While the thread details card shows inline, the chat
+/// column narrows and moves left to clear it: both lanes get `t3_kernel::canvas`'s `inset_end`
+/// as right padding, as upstream adds `--chat-lane-inset-end` to their inline padding.
+fn chat_canvas(s: &AppState, cx: &mut Cx<AppState>) -> El {
+    let size = cx.layout_size(t3_kernel::canvas::CANVAS_KEY).unwrap_or([0.0, 0.0]);
+    let inset_end = s.chat_canvas(size).lane.inset_end;
+    let mut canvas = col()
+        .key(t3_kernel::canvas::CANVAS_KEY)
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0);
+    for region in [Region::Timeline, Region::Composer] {
+        let lane = region_view(s, cx, region).pr(inset_end);
+        canvas = canvas.child(lane);
+    }
+    let mut overlay = el()
+        .key("shell/chat-overlay")
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0));
+    for f in crate::features()
+        .iter()
+        .filter(|f| f.region == Region::ChatOverlay)
+    {
+        if let Some(v) = (f.view)(s, cx) {
+            overlay = overlay.child(v);
+        }
+    }
+    canvas.child(overlay)
 }
 
 /// Every feature registered for `region`, in order; a labelled placeholder when none is built yet.

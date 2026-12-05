@@ -49,6 +49,10 @@ pub struct AppState {
     pub right_panel_open: bool,
     /// The diff panel's turn and file.
     pub diff: DiffSelection,
+    /// Each thread's details card visibility, for threads the user has toggled (upstream
+    /// `threadPanelVisibilityByThreadKey`); read it with [`AppState::thread_panel`] and change it
+    /// with [`Intent::ToggleThreadPanel`] / [`Intent::SetThreadPanelOpen`].
+    pub thread_panels: std::collections::HashMap<ThreadId, crate::ThreadPanelVisibility>,
     pub slots: Slots,
     /// Intents queued by handlers this frame; the app runtime drains them in `poll`.
     pub intents: Vec<Intent>,

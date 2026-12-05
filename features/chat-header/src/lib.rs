@@ -16,6 +16,8 @@
 //! Threads have no parent link or share origin in `t3-kernel` yet, and projects carry no favicon
 //! or icon data; those parts of the header are left out.
 
+mod controls;
+
 use rune::{Cx, Direction, El, Icon, el, icon, row, text};
 use t3_kernel::{AppState, Feature, Intent, Project, Region, Thread, ThreadId, View};
 use t3_ui::{palette, type_scale};
@@ -63,7 +65,7 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     ("chat-header-right-panel", |s| s.right_panel_open = true),
 ];
 
-fn view(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
+fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
     let id = s.selected_thread()?;
     let thread = s.model.thread(id)?;
     // Upstream shows the project crumb only when the thread has one (`activeProject ? ... : null`).
@@ -98,7 +100,8 @@ fn view(s: &AppState, _cx: &mut Cx<AppState>) -> Option<View> {
             .pr(if s.right_panel_open { 40.0 } else { 96.0 })
             .center_y()
             .fill(p.bg)
-            .child(crumbs),
+            .child(crumbs)
+            .child(controls::view(s, cx, id)),
     )
 }
 
