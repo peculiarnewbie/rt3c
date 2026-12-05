@@ -1059,7 +1059,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-sidebar-row-actions",
       "title": "Sidebar: hover snooze/settle controls and the thread context menu",
       "tier": "swarm",
