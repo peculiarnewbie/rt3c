@@ -928,7 +928,7 @@
       ]
     },
     {
-      "status": "doing",
+      "status": "done",
       "id": "F-chat-header-icon",
       "title": "Chat header: the project's coloured icon",
       "tier": "swarm",
