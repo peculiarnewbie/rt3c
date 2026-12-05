@@ -10,7 +10,6 @@
 //! for every translucent CSS colour. Base UI's provider defaults (limit 3, 5000 ms timeout) and
 //! `ThreadToastVisibleAutoDismiss`'s visible-time-only timer are ported as plain data.
 
-use crate::palette::over;
 use crate::{Palette, type_scale};
 use rune::machine::{Attempt, Effects, Seq};
 use rune::{Color, El, Icon, ScrollSpec, Shadow, col, el, icon, row, text};
@@ -364,7 +363,7 @@ fn toast_card(p: &Palette, spec: &ToastSpec, hide_content: bool) -> El {
     let stacked = spec.action_layout == ToastActionLayout::StackedEnd && has_action;
 
     let fill = toast_fill(p);
-    let ring = over(fill, p.fg, 0.10);
+    let ring = p.glass.border;
     let mut root = el()
         .w(TOAST_MAX_WIDTH)
         .radius(8.0)
@@ -496,10 +495,9 @@ fn detail_chevron(p: &Palette, open: bool) -> El {
 }
 
 fn close_button(p: &Palette) -> El {
-    let fill = toast_fill(p);
-    let orb_fill = over(fill, p.popover, 0.92);
-    // `border-border/60`, flattened from the foreground so it stays visible over the card.
-    let orb_ring = over(orb_fill, p.fg, 0.048);
+    // `bg-popover/92` and `border-border/60` over the toast's glass.
+    let orb_fill = p.glass.toast_close;
+    let orb_ring = p.glass.toast_close_border;
     el()
         .key("toast-close")
         .pin(None, Some(-6.0), Some(-6.0), None)

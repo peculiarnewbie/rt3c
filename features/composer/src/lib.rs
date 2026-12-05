@@ -181,7 +181,7 @@ pub(crate) fn submit(s: &mut AppState, thread: &ThreadId) {
 /// page. The composer region sits below the timeline rather than over it, so there is no blurred
 /// timeline underneath to see through.
 pub(crate) fn surface(p: &Palette) -> rune::Color {
-    t3_ui::palette::over(p.bg, p.card, 0.8)
+    p.composer.surface
 }
 
 fn open(s: &mut AppState, id: &str) {

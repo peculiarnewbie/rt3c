@@ -15,8 +15,12 @@ use rune::Color;
 use rune::color::{srgb_decode, srgb_encode};
 
 pub mod preview;
+pub mod surfaces;
 
 pub use preview::{PreviewInk, ThemePreviewColors};
+pub use surfaces::{
+    ComposerColors, FieldColors, FieldRing, GlassColors, MarkdownColors, ModelPickerColors,
+};
 
 /// A project icon colour from `apps/web/src/projectIconColors.ts`: the text colour and the
 /// `currentColor 14%` monogram tile behind it.
@@ -170,6 +174,24 @@ pub struct Palette {
     pub native_checkbox: Color,
     /// `projectIconColors.ts`, in its own order (`gray`, `red`, … `rose`).
     pub project_colors: [ProjectColor; PROJECT_COLOR_COUNT],
+    /// A dialog footer: `bg-muted/72` over the page (the `dialog-glass` it sits in is the page
+    /// colour at 80%).
+    pub dialog_footer: Color,
+    /// `--warning-surface` over the page: `color-mix(in srgb, var(--warning) 8%, transparent)`,
+    /// 16% in dark. A pending approval's row.
+    pub warning_surface: Color,
+    /// Text fields' focus and invalid states, and their other tints.
+    pub field: FieldColors,
+    /// What sits on [`Self::dropdown_glass`].
+    pub glass: GlassColors,
+    /// The composer card and its buttons.
+    pub composer: ComposerColors,
+    /// The composer's model picker.
+    pub model_picker: ModelPickerColors,
+    /// `.chat-markdown` in an assistant message, on the page.
+    pub markdown: MarkdownColors,
+    /// `.chat-markdown` in the user bubble (`--message-surface`).
+    pub message_markdown: MarkdownColors,
 }
 
 /// The number of colours in `PROJECT_ICON_COLORS`.
@@ -183,7 +205,7 @@ fn c(hex: &str) -> Color {
 /// in 8 bits, premultiplies the colour into 8 bits, adds the backdrop's share and rounds. Opaque,
 /// so it paints the same in linear and sRGB blending. Use it for any CSS `x / N%` fill on a
 /// known surface.
-pub fn over(bg: Color, c: Color, a: f32) -> Color {
+fn over(bg: Color, c: Color, a: f32) -> Color {
     let a = (a * 255.0).round() / 255.0;
     let m = |b: f32, f: f32| {
         srgb_decode(
@@ -200,7 +222,7 @@ pub fn over(bg: Color, c: Color, a: f32) -> Color {
 }
 
 /// CSS `color-mix(in srgb, a (1-t), b t)` of two opaque colours.
-pub fn mix_srgb(a: Color, b: Color, t: f32) -> Color {
+fn mix_srgb(a: Color, b: Color, t: f32) -> Color {
     let m = |x: f32, y: f32| {
         srgb_decode((((1.0 - t) * srgb_encode(x) + t * srgb_encode(y)) * 255.0).round() / 255.0)
     };
@@ -402,6 +424,14 @@ pub fn palette(dark: bool) -> Palette {
             control_highlight: Color::WHITE.alpha(0.16),
             native_checkbox: c("#0075ff"),
             project_colors: project_colors(true),
+            dialog_footer: c("#060606"),
+            warning_surface: c("#291900"),
+            field: surfaces::field(true),
+            glass: surfaces::glass(true),
+            composer: surfaces::composer(true),
+            model_picker: surfaces::model_picker(true),
+            markdown: surfaces::markdown(true, false),
+            message_markdown: surfaces::markdown(true, true),
         }
     } else {
         Palette {
@@ -485,6 +515,14 @@ pub fn palette(dark: bool) -> Palette {
             control_highlight: Color::WHITE.alpha(0.16),
             native_checkbox: c("#0075ff"),
             project_colors: project_colors(false),
+            dialog_footer: c("#fafafa"),
+            warning_surface: c("#fcf4e8"),
+            field: surfaces::field(false),
+            glass: surfaces::glass(false),
+            composer: surfaces::composer(false),
+            model_picker: surfaces::model_picker(false),
+            markdown: surfaces::markdown(false, false),
+            message_markdown: surfaces::markdown(false, true),
         }
     }
 }

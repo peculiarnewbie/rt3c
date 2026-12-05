@@ -9,7 +9,6 @@
 
 use rune::{Color, Cursor, El, col, el, row};
 use t3_kernel::{AppState, PickerTab, ProviderInstance};
-use t3_ui::palette::over;
 use t3_ui::{Palette, palette};
 
 use super::icons;
@@ -31,8 +30,9 @@ pub const SEARCH_KEY: &str = "composer/model-picker-search";
 
 pub fn sidebar(s: &AppState, open: &Open) -> El {
     let p = palette(s.dark);
-    let background = super::muted_over(&p, 0.30);
-    let hover = over(background, p.fg, 0.10);
+    // `bg-muted/30`, and `hover:bg-foreground/10` on its items.
+    let background = p.model_picker.rail;
+    let hover = p.model_picker.rail_hover;
     let providers: Vec<&ProviderInstance> = s
         .model
         .providers
@@ -81,7 +81,7 @@ pub fn sidebar(s: &AppState, open: &Open) -> El {
         el().key("composer/model-picker-sidebar-divider")
             .w_full()
             .h(1.0)
-            .fill(over(background, p.border, 0.70))
+            .fill(p.model_picker.rail_divider)
             .a11y_hidden(),
     );
     for provider in &providers {

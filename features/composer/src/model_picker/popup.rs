@@ -19,7 +19,6 @@ use rune::{
     icon, row, text, text_input,
 };
 use t3_kernel::{AppState, Intent, ModelSelection, PickerTab, ThreadId, picker_list};
-use t3_ui::palette::over;
 use t3_ui::primitives::badge::{BadgeVariant, badge};
 use t3_ui::primitives::input::SEARCH_ICON;
 use t3_ui::{Palette, palette, type_scale};
@@ -64,8 +63,9 @@ pub fn popup(s: &AppState, thread: &ThreadId) -> Option<El> {
             .w(WIDTH)
             .h(popup_height(s))
             .radius(8.0)
-            .fill(p.popover)
-            .border(1.0, over(p.popover, p.fg, 0.10))
+            // `PopoverPopup` is `dropdown-glass`.
+            .fill(p.dropdown_glass)
+            .border(1.0, p.glass.border)
             .box_shadow(popup_shadow())
             .modal_tx(true, |s: &mut AppState, _tx: &mut Tx| {
                 s.slots.get_mut::<State>().close()
@@ -121,7 +121,7 @@ fn popup_height(s: &AppState) -> f32 {
 
 fn content(s: &AppState, thread: &ThreadId, open: &Open, entries: Vec<Row>, p: &Palette) -> El {
     let show_sidebar = !open.is_searching();
-    let list_background = super::muted_over(p, 0.40);
+    let list_background = p.model_picker.list;
     let notice = provider_notice(s, open, p);
     let mut body = row()
         .key("composer/model-picker-content")
@@ -142,20 +142,11 @@ fn content(s: &AppState, thread: &ThreadId, open: &Open, entries: Vec<Row>, p: &
     if show_sidebar {
         // `border-l border-border/70`, inside the flex row.
         list_column = list_column
-            .border_sides([0.0, 0.0, 0.0, 1.0], over(p.popover, p.border, 0.70))
+            .border_sides([0.0, 0.0, 0.0, 1.0], p.model_picker.list_border)
             .border_layout();
     }
     list_column = list_column.child(search(open, p));
-    if let Some(list) = list(
-        thread,
-        open,
-        entries,
-        ListStyle {
-            p: *p,
-            background: list_background,
-        },
-        notice.is_none(),
-    ) {
+    if let Some(list) = list(thread, open, entries, ListStyle { p: *p }, notice.is_none()) {
         list_column = list_column.child(list);
     }
     if let Some(notice) = notice {
@@ -192,7 +183,7 @@ fn provider_notice(s: &AppState, open: &Open, p: &Palette) -> Option<El> {
             .w_full()
             .shrink()
             .padding(8.0)
-            .border_sides([1.0, 0.0, 0.0, 0.0], over(p.popover, p.border, 0.70))
+            .border_sides([1.0, 0.0, 0.0, 0.0], p.model_picker.list_border)
             .border_layout()
             .child(
                 col()
@@ -211,7 +202,6 @@ fn provider_notice(s: &AppState, open: &Open, p: &Palette) -> Option<El> {
 
 struct ListStyle {
     p: Palette,
-    background: Color,
 }
 
 /// `ComboboxSearchInput`: `px-3 pt-2.5`, a bottom-bordered line with a 16 pt search mark at its
@@ -221,7 +211,7 @@ fn search(open: &Open, p: &Palette) -> El {
         .key("composer/model-picker-search-line")
         .w_full()
         .pb(6.0)
-        .border_sides([0.0, 0.0, 1.0, 0.0], over(p.popover, p.border, 0.70))
+        .border_sides([0.0, 0.0, 1.0, 0.0], p.model_picker.list_border)
         .border_layout()
         .child(
             text_input(&open.query, type_scale::SM.lh(SEARCH_HEIGHT))
@@ -380,7 +370,6 @@ fn list(
     let select_thread = thread.clone();
     let highlight = highlighted.clone();
     let p = style.p;
-    let background = style.background;
     Some(
         col()
             .key("composer/model-picker-list")
@@ -406,7 +395,6 @@ fn list(
                         move |_s: &AppState, index| {
                             row_view(
                                 &p,
-                                background,
                                 highlight.as_ref(),
                                 favorites_tab,
                                 &select_thread,
@@ -421,7 +409,6 @@ fn list(
 
 fn row_view(
     p: &Palette,
-    background: Color,
     highlighted: Option<&ModelSelection>,
     favorites_tab: bool,
     thread: &ThreadId,
@@ -435,10 +422,8 @@ fn row_view(
         }
     };
     let built = match row {
-        Row::Model(item) => model_row(p, background, highlighted, favorites_tab, thread, item),
-        Row::LegacyToggle { provider, expanded } => {
-            legacy_toggle(p, background, provider, *expanded)
-        }
+        Row::Model(item) => model_row(p, highlighted, favorites_tab, thread, item),
+        Row::LegacyToggle { provider, expanded } => legacy_toggle(p, provider, *expanded),
     };
     if last {
         built
@@ -455,14 +440,13 @@ fn row_view(
 /// sub-provider, New/Unavailable badges, and the favorite star trailing.
 fn model_row(
     p: &Palette,
-    background: Color,
     highlighted: Option<&ModelSelection>,
     favorites_tab: bool,
     thread: &ThreadId,
     item: &ModelItem,
 ) -> El {
     let highlighted_here = highlighted == Some(&item.selection);
-    let hover = over(background, p.fg, 0.09);
+    let hover = p.model_picker.row_hover;
     let id = thread.clone();
     let selection = item.selection.clone();
     let mut content = row().grow(1.0).min_w(0.0).gap(8.0).center_y().child(
@@ -480,13 +464,13 @@ fn model_row(
         content = content.child(
             text(sub_provider.clone())
                 .font(type_scale::XS)
-                .color(over(background, p.muted_fg, 0.70))
+                .color(p.model_picker.sub_provider)
                 .shrink()
                 .truncate(),
         );
     }
     if item.is_new {
-        content = content.child(new_badge(p, background));
+        content = content.child(new_badge(p));
     }
     if item.unavailable {
         // `Badge variant="outline" size="sm"`.
@@ -495,7 +479,6 @@ fn model_row(
     }
     let star = favorite_button(
         p,
-        background,
         item.favorite,
         !(item.favorite && !favorites_tab) && !highlighted_here,
         item.selection.clone(),
@@ -534,12 +517,7 @@ fn model_row(
 }
 
 /// The Legacy section toggle (`Show more`/`Show less`), trailing its tab's models.
-fn legacy_toggle(
-    p: &Palette,
-    background: Color,
-    provider: &t3_kernel::ProviderInstanceId,
-    expanded: bool,
-) -> El {
+fn legacy_toggle(p: &Palette, provider: &t3_kernel::ProviderInstanceId, expanded: bool) -> El {
     let label = if expanded { "Show less" } else { "Show more" };
     let id = provider.clone();
     row()
@@ -552,7 +530,7 @@ fn legacy_toggle(
         .py(4.0)
         .radius(4.0)
         .cursor(Cursor::Pointer)
-        .hover_fill(over(background, p.fg, 0.09))
+        .hover_fill(p.model_picker.row_hover)
         .hover_group()
         .on_press(move |s: &mut AppState| {
             if let Some(open) = s.slots.get_mut::<State>().open_mut() {
@@ -568,7 +546,7 @@ fn legacy_toggle(
         )
 }
 
-fn new_badge(p: &Palette, background: Color) -> El {
+fn new_badge(p: &Palette) -> El {
     // `rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase
     // leading-none tracking-wide text-update-foreground`. `--update` is `--primary`.
     // TODO(t3-ui): the `text-3xs` (10 pt) caption size and `--update` tokens.
@@ -576,8 +554,8 @@ fn new_badge(p: &Palette, background: Color) -> El {
         .px(2.0)
         .radius(4.0)
         .center()
-        .fill(over(background, p.primary, 0.15))
-        .border(1.0, over(background, p.primary, 0.35))
+        .fill(p.model_picker.new_fill)
+        .border(1.0, p.model_picker.new_border)
         .border_layout()
         .child(
             text("New")
@@ -590,13 +568,7 @@ fn new_badge(p: &Palette, background: Color) -> El {
 /// The star button (`icon-xs`, ghost-muted). Hidden until the row is hovered or highlighted
 /// unless the model is a favorite outside Favorites; in Favorites every row is starred, so the
 /// star only appears on hover, as upstream's `favoriteStarOnHover`.
-fn favorite_button(
-    p: &Palette,
-    background: Color,
-    favorite: bool,
-    hidden: bool,
-    selection: ModelSelection,
-) -> El {
+fn favorite_button(p: &Palette, favorite: bool, hidden: bool, selection: ModelSelection) -> El {
     let label = if favorite {
         "Remove from favorites"
     } else {
@@ -612,7 +584,7 @@ fn favorite_button(
         .shrink()
         .center()
         .radius(8.0)
-        .hover_fill(over(background, p.fg, 0.04))
+        .hover_fill(p.model_picker.star_hover)
         .press_on_return()
         .on_press(move |s: &mut AppState| {
             s.send(Intent::ToggleFavoriteModel(selection.clone()));

@@ -17,27 +17,12 @@ mod sidebar;
 mod state;
 mod trigger;
 
-use rune::{Color, TextEdit};
+use rune::TextEdit;
 use t3_kernel::{AppState, PickerTab, ProviderInstanceId, ThreadId};
-use t3_ui::Palette;
-use t3_ui::palette::over;
 
 pub(crate) use popup::popup;
 pub(crate) use state::State;
 pub(crate) use trigger::trigger;
-
-/// `bg-muted/<alpha>` flattened onto the popover. In dark `--muted` is white at 3%, and the
-/// opaque [`Palette::muted`] is that mix over the black page — diluting it over the lighter
-/// popover would darken the panel instead of lifting it. Flatten the token's own white 3%
-/// instead.
-// TODO(t3-ui): a per-surface `muted/<alpha>` overlay token; this restates the dark token's 3%.
-pub(crate) fn muted_over(p: &Palette, alpha: f32) -> Color {
-    if p.bg == Color::BLACK {
-        over(p.popover, Color::WHITE, 0.03 * alpha)
-    } else {
-        over(p.popover, p.muted, alpha)
-    }
-}
 
 /// Open the picker for a scene on `tab` (or the tab a fresh open would choose).
 pub(crate) fn show(s: &mut AppState, thread: &ThreadId, tab: Option<PickerTab>) {

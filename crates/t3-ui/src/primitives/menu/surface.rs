@@ -8,7 +8,6 @@
 
 use std::rc::Rc;
 
-use crate::palette::over;
 use crate::Palette;
 use rune::{Align, El, HasPopup, ScrollSpec, Shadow, Side, Tx, col, el};
 
@@ -151,7 +150,7 @@ pub(super) fn build_surface<S: 'static>(
         .radius(8.0)
         .fill(p.dropdown_glass)
         // `border: 1px solid color-mix(in srgb, var(--contrast-foreground) 10%, transparent)`
-        .border(1.0, over(p.popover, p.fg, 0.10))
+        .border(1.0, p.glass.border)
         .border_layout()
         .box_shadow(menu_shadow(p));
     if let Some(label) = label {

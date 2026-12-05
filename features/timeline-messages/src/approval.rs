@@ -24,7 +24,6 @@ use t3_kernel::{
     APPROVAL_TEXT_LIMIT, AppState, ApprovalDecision, ApprovalOption, FullAccessOverride, Intent,
     PendingApproval, approval_text_parts,
 };
-use t3_ui::palette::over;
 use t3_ui::primitives::menu::{Menu, MenuItem, MenuWidth};
 use t3_ui::{Palette, type_scale};
 
@@ -67,11 +66,9 @@ const DISABLED_OPACITY: f32 = 0.64;
 /// `rounded-xs` behind a named character run.
 const SPAN_RADIUS: f32 = 2.0;
 
-/// `--warning-surface` is `warning` at 8% (light) or 16% (dark) over the page; Chromium paints
-/// the transparent mix on the row's surface, so flatten it there.
+/// `--warning-surface`, flattened onto the page the row sits on.
 fn warning_surface(p: &Palette) -> Color {
-    // TODO(t3-ui): --warning-surface (warning at 8% light / 16% dark, flattened).
-    over(p.bg, p.warning, if p.dark { 0.16 } else { 0.08 })
+    p.warning_surface
 }
 
 // ---------------------------------------------------------------------------------------------

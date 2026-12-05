@@ -17,12 +17,12 @@
 //! trigger with the anchored popup, which belongs at the root of the view (see `El::anchored`)
 //! so no scrolling ancestor clips it.
 
-use crate::palette::over;
 use crate::{Palette, type_scale};
 use rune::{Align, Color, El, HasPopup, Icon, ScrollSpec, Shadow, Side, TextStyle, icon, row, text};
 
 /// `--glass-opacity: 80%`: `dropdown-glass` mixes `--popover` 18% into `popover/80%`, an
-/// 83.6% opaque surface. [`over`] flattens it onto the page behind it, as the palette does.
+/// 83.6% opaque surface, flattened onto the page behind it as the palette's `dropdown_glass`;
+/// what sits on it is in `Palette::glass`.
 
 /// `selectTriggerVariants({ size })` at desktop width (`sm:` overrides).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -331,13 +331,7 @@ impl Select {
         let fill = if ghost { Color::TRANSPARENT } else { trigger_fill(p) };
         // In dark the border is `white/11%`, composited over the control's own fill (not the
         // page, which is what `p.input` is flattened onto).
-        let border = if ghost {
-            Color::TRANSPARENT
-        } else if p.dark {
-            over(fill, Color::WHITE, 0.11)
-        } else {
-            p.input
-        };
+        let border = if ghost { Color::TRANSPARENT } else { p.field.border };
         let ink = if ghost || placeholder { p.muted_fg } else { p.fg };
         let mut value_text = text(value)
             .key("value")
@@ -441,7 +435,7 @@ fn menu_with(
     choose: Option<&Choose>,
 ) -> El {
     let fill = p.dropdown_glass;
-    let border = over(fill, p.fg, 0.1);
+    let border = p.glass.border;
     let total = entries.iter().filter(|e| matches!(e, SelectEntry::Option(_))).count();
     let mut index = 0;
     let mut list = rune::col()
@@ -463,7 +457,6 @@ fn menu_with(
                     total,
                     selected == Some(option.value.as_str()),
                     highlighted == Some(option.value.as_str()),
-                    fill,
                 );
                 if let Some(choose) = choose {
                     option_row = choose(option.value.as_str())(option_row);
@@ -504,7 +497,6 @@ fn item(
     size: usize,
     selected: bool,
     highlighted: bool,
-    surface: Color,
 ) -> El {
     let mut option_row = row()
         .key(format!("option{position}"))
@@ -531,10 +523,10 @@ fn item(
         // `data-highlighted:bg-accent`: light's `--accent` is zinc-100. Dark's accent is white
         // at 4%, so it has to be flattened onto this glass, not taken as `p.accent` (which is
         // flattened onto the page behind the menu).
-        let highlight = if p.dark { over(surface, p.fg, 0.04) } else { p.accent };
+        let highlight = p.glass.highlight;
         option_row = option_row.fill(highlight).focus_highlight(highlight);
     } else if selected {
-        option_row = option_row.fill(over(surface, p.fg, 0.08));
+        option_row = option_row.fill(p.glass.checked);
     } else {
         option_row = option_row.fill(Color::TRANSPARENT);
     }

@@ -25,7 +25,6 @@
 
 use rune::{Color, El, Icon, el, icon};
 use t3_kernel::AppState;
-use t3_ui::palette::over;
 use t3_ui::{Palette, icons};
 
 /// `--control-radius: 0.5rem`.
@@ -36,8 +35,8 @@ const BUTTON: f32 = 28.0;
 const ICON: f32 = 16.0;
 
 /// `ComposerAttachButton`: the ghost button variant with the paperclip at the footer's start.
-pub(super) fn attach(p: &Palette, surface: Color) -> El {
-    ghost(p, surface, "composer/attach", "Attach files").child(
+pub(super) fn attach(p: &Palette) -> El {
+    ghost(p, "composer/attach", "Attach files").child(
         icon(&PAPERCLIP, ICON)
             .key("composer/attach-icon")
             .color(p.muted_fg)
@@ -47,8 +46,8 @@ pub(super) fn attach(p: &Palette, surface: Color) -> El {
 }
 
 /// `ComposerSpeechButton` in its idle phase: the ghost mic button left of the primary action.
-pub(super) fn speech(p: &Palette, surface: Color) -> El {
-    ghost(p, surface, "composer/speech", "Start voice input").child(
+pub(super) fn speech(p: &Palette) -> El {
+    ghost(p, "composer/speech", "Start voice input").child(
         icon(&icons::MIC, ICON)
             .key("composer/speech-icon")
             .color(p.muted_fg),
@@ -59,7 +58,7 @@ pub(super) fn speech(p: &Palette, surface: Color) -> El {
 /// color from `--control-icon-color` (`--contrast-muted-foreground`). The press scale is the
 /// button primitive's `active:scale-[0.97]`; `preserve_focus_on_press` is `onPointerDown`'s
 /// `preventDefault`, which keeps the editor focused.
-fn ghost(p: &Palette, surface: Color, key: &str, label: &str) -> El {
+fn ghost(p: &Palette, key: &str, label: &str) -> El {
     el().key(key)
         .role("button")
         .label(label)
@@ -73,9 +72,8 @@ fn ghost(p: &Palette, surface: Color, key: &str, label: &str) -> El {
         .center()
         .radius(CONTROL_RADIUS)
         .fill(Color::TRANSPARENT)
-        // `hover:bg-accent`, flattened onto the composer's glass as the footer's model trigger
-        // does.
-        .hover_fill(over(surface, p.fg, 0.04))
+        // `hover:bg-accent`, flattened onto the composer's glass.
+        .hover_fill(p.composer.hover)
         .press_scale(0.97)
         // No file picker or microphone intent exists yet; the press still shows its feedback.
         .on_press(|_: &mut AppState| {})
