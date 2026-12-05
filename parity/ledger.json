@@ -1108,7 +1108,7 @@
       ]
     },
     {
-      "status": "todo",
+      "status": "doing",
       "id": "F-sidebar-reorder",
       "title": "Sidebar: drag to reorder pinned and active threads",
       "tier": "swarm",
