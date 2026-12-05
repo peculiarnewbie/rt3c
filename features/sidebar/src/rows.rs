@@ -3,7 +3,7 @@
 //! (`variant` "card" and "slim"), `ProjectFavicon.tsx` / `ProjectMonogram.tsx` for the project
 //! mark and `chat/ProviderInstanceIcon.tsx` for the provider logo.
 
-use rune::{Color, El, Icon, TextStyle, col, el, icon, row, text};
+use rune::{Color, Current, El, Icon, TextStyle, col, el, icon, row, text};
 use t3_kernel::{AppState, Intent, Project, Thread, ThreadStatus};
 use t3_ui::{Palette, palette, type_scale};
 
@@ -118,14 +118,20 @@ fn surface(p: &Palette, t: &Thread, active: bool, body: El) -> El {
     } else {
         (Color::TRANSPARENT, Color::TRANSPARENT)
     };
-    body.key(format!("sidebar/thread/{}", t.id.0))
+    let mut out: El = body
+        .key(format!("sidebar/thread/{}", t.id.0))
         .role("button")
         .focusable(true)
         .radius(6.0)
         .fill(fill)
         .border(1.0, ring)
         .hover_fill(if active { fill } else { p.sidebar_row_hover })
-        .on_press(move |s: &mut AppState| s.send(Intent::SelectThread(id.clone())))
+        .on_press(move |s: &mut AppState| s.send(Intent::SelectThread(id.clone())));
+    if active {
+        // `resolveSidebarRowAccessibility`'s `aria-current="page"`.
+        out = out.current(Current::Page);
+    }
+    out
 }
 
 struct RowInfo<'a> {

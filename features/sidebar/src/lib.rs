@@ -35,6 +35,10 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
     // The card's own scenes.
     ("sidebar-sections-default", |_| {}),
     ("sidebar-sections-expanded", expand_all),
+    // The open thread is Settled: its collapsed shelf still lists it (`routeThreadOnly`).
+    ("sidebar-sections-settled-open", |s| {
+        s.route = t3_kernel::Route::Thread(t3_kernel::ThreadId("t-5".into()))
+    }),
     ("sidebar-sections-statuses", statuses),
     ("sidebar-sections-statuses-light", |s| {
         statuses(s);
@@ -65,6 +69,16 @@ const SETTLED_INITIAL: usize = 10;
 const SETTLED_PAGE: usize = 25;
 /// A card at the default layout with all three lines, plus its `py-0.5`.
 const CARD_ESTIMATE: f32 = 82.0;
+/// The sidebar footer (`features/sidebar-chrome`) is pinned over the region's bottom. Upstream's
+/// list viewport is the footer's flex sibling, so it ends above it: the footer is its `pt-1 pb-2`
+/// around a 32 pt icon row. Without the reserve the shelves are pushed 44 pt below web and the
+/// last one (Settled) hides under the footer.
+const FOOTER_HEIGHT: f32 = 44.0;
+/// Upstream's sidebar column is `16rem` *including* its 1 pt right border, so its content is
+/// 255 pt wide. The desktop shell gives this region 260 pt and draws its rule after it; the 5 pt
+/// difference is reserved here so cards, their status pills and the shelf counts end where web's
+/// do. Drop it when the shell's sidebar is 255 pt plus its rule.
+const SIDEBAR_EXTRA_WIDTH: f32 = 5.0;
 
 fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
     let p = palette(s.dark);
@@ -189,6 +203,8 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
             .w_full()
             .grow(1.0)
             .min_h(0.0)
+            .pb(FOOTER_HEIGHT)
+            .pr(SIDEBAR_EXTRA_WIDTH)
             .fill(p.sidebar)
             .child(
                 col()
