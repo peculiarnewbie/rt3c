@@ -1,8 +1,9 @@
 //! The thread list in the left column: three-line thread cards for Pinned and Active threads,
 //! then the Working, Snoozed and Settled shelves at the foot, with each row's hover snooze/settle
-//! controls, its context menu and inline rename. Upstream (at `UPSTREAM`):
-//! `apps/web/src/components/Sidebar.tsx` (the list under `SidebarGroup`, default mode),
-//! `Sidebar.logic.ts`, `sidebar/SidebarThreadRow.tsx`, `threadActionMenu.logic.ts`,
+//! controls, its context menu and inline rename. While the search field above the list has a
+//! query, the list becomes the ranked search results ([`search`]) instead. Upstream (at
+//! `UPSTREAM`): `apps/web/src/components/Sidebar.tsx` (the list under `SidebarGroup`, default
+//! mode), `Sidebar.logic.ts`, `sidebar/SidebarThreadRow.tsx`, `threadActionMenu.logic.ts`,
 //! `sidebar/SidebarListMarkers.tsx`, `ui/collapsible-section-header.tsx`. The header above the
 //! list (search, new thread) and the footer belong to other cards.
 
@@ -13,6 +14,7 @@ mod menu_view;
 mod rename;
 mod row_controls;
 mod rows;
+mod search;
 pub mod sections;
 mod shelf;
 pub mod status;
@@ -98,6 +100,7 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
                 thread: t3_kernel::ThreadId("t-2".into()),
                 at: [120.0, 320.0],
                 presets,
+                from_search: false,
             },
         );
     }),
@@ -135,6 +138,7 @@ pub const SCENES: &[(&str, fn(&mut AppState))] = &[
                 thread: t3_kernel::ThreadId("t-2".into()),
                 at: [120.0, 320.0],
                 presets,
+                from_search: false,
             },
         );
     }),
@@ -174,6 +178,14 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
     let now = s.model.now_ms;
     let st = s.slots.get::<SidebarState>();
     let open = |f: fn(&SidebarState) -> bool| st.is_some_and(f);
+    let viewport_h = cx
+        .layout_size("sidebar/scroll")
+        .map(|[_, h]| h)
+        .unwrap_or(0.0);
+    // Upstream swaps the whole list for its search results, keeping only the header above it.
+    if t3_kernel::is_searching(&s.sidebar_search) {
+        return Some(scaffold(&p, search::view(s, viewport_h)));
+    }
     let part = partition(&s.model.threads, now);
     let route = s.selected_thread();
     // A closed shelf still lists the open thread (`routeThreadOnly`).
@@ -286,24 +298,28 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> Option<View> {
         list = list.child(shelves);
     }
 
-    Some(
-        col()
-            .key("sidebar")
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .pb(FOOTER_HEIGHT)
-            .fill(p.sidebar)
-            .child(
-                col()
-                    .key("sidebar/scroll")
-                    .w_full()
-                    .grow(1.0)
-                    .min_h(0.0)
-                    .scroll(ScrollSpec::default())
-                    .child(list),
-            ),
-    )
+    Some(scaffold(&p, list))
+}
+
+/// The sidebar column and its scroller around the list (or the search results). The footer
+/// (`features/sidebar-chrome`) is pinned over the region's bottom.
+fn scaffold(p: &t3_ui::Palette, content: El) -> El {
+    col()
+        .key("sidebar")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .pb(FOOTER_HEIGHT)
+        .fill(p.sidebar)
+        .child(
+            col()
+                .key("sidebar/scroll")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .scroll(ScrollSpec::default())
+                .child(content),
+        )
 }
 
 fn index_of(s: &AppState, t: &t3_kernel::Thread) -> usize {
