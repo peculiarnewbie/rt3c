@@ -3,6 +3,8 @@
 //! Upstream references at `UPSTREAM`:
 //! - `packages/contracts/src/orchestrationV2.ts`
 //! - `apps/server/src/ws.ts` (`orchestration.dispatchCommand`)
+//! - `packages/client-runtime/src/operations/commands.ts` (the thread actions: `pinThread`,
+//!   `settleThread`, `snoozeThread`, `reorderPinnedThread`, …)
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -108,9 +110,83 @@ pub fn intent_to_command(
                 "model": selection.model,
             },
         }),
-        _ => return None,
+        _ => return thread_action_command(intent),
     };
 
+    serde_json::from_value::<OrchestrationV2Command>(value).ok()
+}
+
+/// Unix ms as the ISO 8601 UTC string the server's `DateTime` schema reads.
+pub fn iso_from_ms(ms: i64) -> String {
+    let days = ms.div_euclid(86_400_000);
+    let rest = ms.rem_euclid(86_400_000);
+    let (y, m, d) = t3_kernel::civil_from_days(days);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z",
+        rest / 3_600_000,
+        rest / 60_000 % 60,
+        rest / 1000 % 60,
+        rest % 1000
+    )
+}
+
+/// The thread actions' commands, shaped as upstream's `operations/commands.ts` sends them.
+/// The intent comes from `t3_kernel::apply_thread_action`, so a pin's key is already resolved.
+fn thread_action_command(intent: &Intent) -> Option<OrchestrationV2Command> {
+    let simple = |kind: &str, thread: &t3_kernel::ThreadId| {
+        json!({ "type": kind, "commandId": fresh_id("cmd"), "threadId": thread.0 })
+    };
+    let value = match intent {
+        Intent::PinThread { thread, order_key } => {
+            let mut v = simple("thread.pin", thread);
+            if let Some(key) = order_key {
+                v["orderKey"] = json!(key);
+            }
+            v
+        }
+        Intent::UnpinThread(thread) => simple("thread.unpin", thread),
+        Intent::SettleThread(thread) => simple("thread.settle", thread),
+        // Reason "user" holds the thread active until real activity, suppressing auto-settle.
+        Intent::UnsettleThread(thread) => {
+            let mut v = simple("thread.unsettle", thread);
+            v["reason"] = json!("user");
+            v
+        }
+        Intent::SnoozeThread { thread, until_ms } => {
+            let mut v = simple("thread.snooze", thread);
+            v["snoozedUntil"] = json!(iso_from_ms(*until_ms));
+            v
+        }
+        Intent::UnsnoozeThread(thread) => {
+            let mut v = simple("thread.unsnooze", thread);
+            v["reason"] = json!("user");
+            v
+        }
+        Intent::RenameThread { thread, title } => {
+            let mut v = simple("thread.metadata.update", thread);
+            v["title"] = json!(title);
+            v
+        }
+        Intent::RegenerateThreadTitle(thread) => {
+            let mut v = simple("thread.metadata.update", thread);
+            v["regenerateTitle"] = json!(true);
+            v
+        }
+        Intent::MarkThreadUnread(thread) => simple("thread.mark-unread", thread),
+        Intent::ArchiveThread(thread) => simple("thread.archive", thread),
+        Intent::DeleteThread(thread) => simple("thread.delete", thread),
+        Intent::ReorderPinnedThread { thread, order_key } => {
+            let mut v = simple("thread.pin.reorder", thread);
+            v["orderKey"] = json!(order_key);
+            v
+        }
+        Intent::ReorderActiveThread { thread, order_key } => {
+            let mut v = simple("thread.active.reorder", thread);
+            v["orderKey"] = json!(order_key);
+            v
+        }
+        _ => return None,
+    };
     serde_json::from_value::<OrchestrationV2Command>(value).ok()
 }
 
@@ -158,5 +234,96 @@ mod tests {
             approve,
             Some(OrchestrationV2Command::RuntimeRequestRespond(_))
         ));
+    }
+
+    /// The JSON a thread action sends, without the per-call `commandId`.
+    fn sent(intent: Intent) -> serde_json::Value {
+        let command = intent_to_command(&intent, None, None).expect("a command");
+        let mut value = serde_json::to_value(&command).expect("serializes");
+        let id = value["commandId"].take();
+        assert!(id.as_str().is_some_and(|id| id.starts_with("rt3c-cmd-")));
+        value.as_object_mut().expect("object").remove("commandId");
+        value
+    }
+
+    fn t(id: &str) -> ThreadId {
+        ThreadId(id.into())
+    }
+
+    #[test]
+    fn pin_sends_its_order_key_only_when_it_has_one() {
+        assert_eq!(
+            sent(Intent::PinThread { thread: t("t-1"), order_key: Some("g".into()) }),
+            json!({ "type": "thread.pin", "threadId": "t-1", "orderKey": "g" })
+        );
+        assert_eq!(
+            sent(Intent::PinThread { thread: t("t-1"), order_key: None }),
+            json!({ "type": "thread.pin", "threadId": "t-1" })
+        );
+        assert_eq!(
+            sent(Intent::UnpinThread(t("t-1"))),
+            json!({ "type": "thread.unpin", "threadId": "t-1" })
+        );
+    }
+
+    #[test]
+    fn settle_and_unsettle_as_upstream_sends_them() {
+        assert_eq!(
+            sent(Intent::SettleThread(t("t-2"))),
+            json!({ "type": "thread.settle", "threadId": "t-2" })
+        );
+        assert_eq!(
+            sent(Intent::UnsettleThread(t("t-2"))),
+            json!({ "type": "thread.unsettle", "threadId": "t-2", "reason": "user" })
+        );
+    }
+
+    #[test]
+    fn snooze_sends_an_iso_wake_time() {
+        assert_eq!(
+            sent(Intent::SnoozeThread { thread: t("t-3"), until_ms: 1_775_822_400_000 }),
+            json!({ "type": "thread.snooze", "threadId": "t-3", "snoozedUntil": "2026-04-10T12:00:00.000Z" })
+        );
+        assert_eq!(
+            sent(Intent::SnoozeThread { thread: t("t-3"), until_ms: t3_kernel::INDEFINITE_SNOOZE_UNTIL_MS }),
+            json!({ "type": "thread.snooze", "threadId": "t-3", "snoozedUntil": "9999-12-31T23:59:59.000Z" })
+        );
+        assert_eq!(
+            sent(Intent::UnsnoozeThread(t("t-3"))),
+            json!({ "type": "thread.unsnooze", "threadId": "t-3", "reason": "user" })
+        );
+    }
+
+    #[test]
+    fn reorders_send_the_new_key() {
+        assert_eq!(
+            sent(Intent::ReorderPinnedThread { thread: t("t-4"), order_key: "mn".into() }),
+            json!({ "type": "thread.pin.reorder", "threadId": "t-4", "orderKey": "mn" })
+        );
+        assert_eq!(
+            sent(Intent::ReorderActiveThread { thread: t("t-4"), order_key: "0abc".into() }),
+            json!({ "type": "thread.active.reorder", "threadId": "t-4", "orderKey": "0abc" })
+        );
+    }
+
+    #[test]
+    fn the_other_thread_actions() {
+        assert_eq!(
+            sent(Intent::RenameThread { thread: t("t-5"), title: "New name".into() }),
+            json!({ "type": "thread.metadata.update", "threadId": "t-5", "title": "New name" })
+        );
+        assert_eq!(
+            sent(Intent::RegenerateThreadTitle(t("t-5"))),
+            json!({ "type": "thread.metadata.update", "threadId": "t-5", "regenerateTitle": true })
+        );
+        for (intent, kind) in [
+            (Intent::MarkThreadUnread(t("t-5")), "thread.mark-unread"),
+            (Intent::ArchiveThread(t("t-5")), "thread.archive"),
+            (Intent::DeleteThread(t("t-5")), "thread.delete"),
+        ] {
+            assert_eq!(sent(intent), json!({ "type": kind, "threadId": "t-5" }));
+        }
+        // Copies stay on this machine.
+        assert!(intent_to_command(&Intent::CopyThreadId(t("t-5")), None, None).is_none());
     }
 }

@@ -15,7 +15,11 @@
 //! With a server configured, the first `poll` starts a `t3_runtime::RuntimeHandle` stored in
 //! `s.slots`, drains server snapshots/events into `s.model`, subscribes to the active thread on
 //! `Intent::SelectThread`, and dispatches `SendMessage`, `StopTurn`, `NewThread`,
-//! `RespondToApproval`, and `SelectModel` to the server. The runtime calls Rune's `Waker` (handed
+//! `RespondToApproval`, and `SelectModel` to the server. Thread actions (pin, settle, snooze,
+//! reorder, rename, archive, …) go through `t3_kernel::apply_thread_action`: the model shows
+//! them at once where upstream does, and the resolved intent goes to the server (when live);
+//! the copy actions write the clipboard. `SetSidebarSearch` sets `s.sidebar_search` and asks the
+//! server for message matches. The runtime calls Rune's `Waker` (handed
 //! to [`setup`]) whenever an update is queued, so an idle window polls and redraws only then.
 //! Without a server (offline dev and all `--snap` scenes), `s.model` stays on the deterministic
 //! fixture data.
@@ -25,7 +29,7 @@
 use std::cell::Cell;
 
 use rune::{Tx, Waker};
-use t3_kernel::{AppState, Intent, Model, Route, ThemeMode};
+use t3_kernel::{AppState, Intent, Model, Route, ThemeMode, ThreadActionOutcome};
 use t3_runtime::{Auth, DpopKeyPair, RuntimeConfig, RuntimeHandle};
 
 #[derive(Default)]
@@ -132,6 +136,8 @@ fn ensure_live_handle(s: &mut AppState) -> bool {
         slot.handle = Some(handle);
         // Clear fixture data so the live server fills the model cleanly.
         s.model = Model::default();
+        // Snooze times fall on the user's calendar; fixtures stay on UTC.
+        s.model.local_zone = t3_runtime::local_zone();
         s.route = Route::Home;
         return true;
     }
@@ -183,7 +189,7 @@ fn read_env_config() -> Option<RuntimeConfig> {
     Some(RuntimeConfig::new(base_url, auth))
 }
 
-pub fn poll(s: &mut AppState, _now: f64, _tx: &mut Tx) -> bool {
+pub fn poll(s: &mut AppState, _now: f64, tx: &mut Tx) -> bool {
     let mut dirty = ensure_live_handle(s);
     dirty |= apply_system_theme(s);
 
@@ -257,9 +263,59 @@ pub fn poll(s: &mut AppState, _now: f64, _tx: &mut Tx) -> bool {
             | Intent::OpenChanges(_) => {}
             Intent::SelectDiffTurn(turn) => s.diff = t3_kernel::DiffSelection { turn, file: None },
             Intent::SelectDiffFile(file) => s.diff.file = file,
+            Intent::SetSidebarSearch(query) => {
+                if let Some(handle) = live_handle(s) {
+                    handle.search_threads(query.clone());
+                }
+                s.sidebar_search = query;
+            }
+            intent @ (Intent::PinThread { .. }
+            | Intent::UnpinThread(_)
+            | Intent::SettleThread(_)
+            | Intent::UnsettleThread(_)
+            | Intent::SnoozeThread { .. }
+            | Intent::UnsnoozeThread(_)
+            | Intent::RenameThread { .. }
+            | Intent::RegenerateThreadTitle(_)
+            | Intent::MarkThreadUnread(_)
+            | Intent::ArchiveThread(_)
+            | Intent::DeleteThread(_)
+            | Intent::ReorderPinnedThread { .. }
+            | Intent::ReorderActiveThread { .. }
+            | Intent::CopyThreadPath(_)
+            | Intent::CopyThreadBranch(_)
+            | Intent::CopyThreadReference(_)
+            | Intent::CopyThreadId(_)) => run_thread_action(s, intent, tx),
         }
     }
     true
+}
+
+fn live_handle(s: &AppState) -> Option<&RuntimeHandle> {
+    s.slots.get::<LiveSlot>().and_then(|slot| slot.handle.as_ref())
+}
+
+/// A thread action: shown in the model at once where upstream does, then sent to the server,
+/// or copied. Archiving or deleting the open thread leaves it for Home (upstream opens a new
+/// thread draft in its project after archiving, and the next thread after deleting).
+fn run_thread_action(s: &mut AppState, intent: Intent, tx: &mut Tx) {
+    match t3_kernel::apply_thread_action(&mut s.model, intent) {
+        ThreadActionOutcome::Ignored => {}
+        ThreadActionOutcome::Copy(text) => tx.copy(text),
+        ThreadActionOutcome::Send(intent) => {
+            if let Intent::ArchiveThread(id) | Intent::DeleteThread(id) = &intent
+                && s.selected_thread() == Some(id)
+            {
+                s.route = Route::Home;
+                if let Some(handle) = live_handle(s) {
+                    handle.select_thread(None);
+                }
+            }
+            if let Some(handle) = live_handle(s) {
+                handle.send_intent(intent);
+            }
+        }
+    }
 }
 
 /// Opens or closes the right panel. Upstream's `updateThread` also moves the selected thread's

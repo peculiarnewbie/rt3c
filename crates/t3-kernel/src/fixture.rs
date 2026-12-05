@@ -9,10 +9,12 @@ use crate::{AppState, Route};
 
 mod diffs;
 mod providers;
+mod sidebar;
 mod work;
 
 pub use diffs::turn_diffs;
 pub use providers::{CLAUDE, CODEX, CURSOR, OPENCODE, providers};
+pub use sidebar::{pinned_showcase, search_showcase};
 pub use work::{APPROVAL_REQUEST, APPROVAL_THREAD, WORK_THREAD};
 
 pub const NOW_MS: i64 = 1_764_763_200_000; // 2025-12-03T12:00:00Z
@@ -23,6 +25,8 @@ pub const INDEFINITE_SNOOZE_MS: i64 = 253_402_300_799_000;
 /// environment the same (`parity/fixture.json`).
 pub const ENVIRONMENT_LABEL: &str = "Local";
 pub const ENVIRONMENT_MACHINE: &str = "laptop";
+/// The fixture environment's id, as a thread's reference link names it.
+pub const ENVIRONMENT_ID: &str = "env-local";
 
 /// A thread `mins_ago` minutes old in the fixture environment, settled nowhere: a finished
 /// thread whose run ended at its last activity and that the user opened just before (so not
@@ -37,6 +41,8 @@ pub fn thread(id: &str, project: &str, title: &str, status: ThreadStatus, mins_a
         title: title.into(),
         status,
         updated_at_ms: at,
+        created_at_ms: at,
+        environment_id: ENVIRONMENT_ID.into(),
         branch: Some(format!("t3/{id}")),
         completed_at_ms: (!running).then_some(at),
         last_visited_at_ms: Some(at + MIN),

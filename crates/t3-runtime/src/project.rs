@@ -36,6 +36,7 @@ pub use vcs::{CwdIndex, apply_vcs_event};
 /// Metadata extracted from `ServerConfig` and shell items that the runtime needs alongside `Model`.
 #[derive(Clone, Debug, Default)]
 pub struct ProjectionMeta {
+    pub environment_id: String,
     pub environment_label: String,
     pub environment_machine: String,
     /// Maps `thread_id` -> `active_run_id` (falling back to `latest_run_id`) for `StopTurn`.
@@ -49,6 +50,7 @@ pub struct ProjectionMeta {
 
 /// Applies a `ServerConfig` snapshot to `model` and updates `meta`.
 pub fn apply_server_config(model: &mut Model, meta: &mut ProjectionMeta, config: &ServerConfig) {
+    meta.environment_id = config.environment.environment_id.clone();
     meta.environment_label = config.environment.label.clone();
     meta.environment_machine = config
         .environment
@@ -278,6 +280,8 @@ fn thread_from_shell(t: &OrchestrationV2ThreadShell, meta: &ProjectionMeta) -> T
         Some(OrchestrationV2ThreadShellSettledOverride::Settled)
     );
     let settled_at_ms = t.settled_at.as_deref().and_then(parse_iso_ms);
+    let nested_ms = |v: &Option<Option<String>>| v.as_ref().and_then(|o| o.as_deref()).and_then(parse_iso_ms);
+    let nested_str = |v: &Option<Option<String>>| v.as_ref().and_then(|o| o.clone());
     let driver = meta
         .provider_drivers
         .get(&t.provider_instance_id)
@@ -292,11 +296,22 @@ fn thread_from_shell(t: &OrchestrationV2ThreadShell, meta: &ProjectionMeta) -> T
         updated_at_ms,
         branch: t.branch.clone(),
         completed_at_ms,
-        last_visited_at_ms: None,
+        last_visited_at_ms: nested_ms(&t.last_visited_at),
         pinned_at_ms,
         snoozed_until_ms,
         settled,
         settled_at_ms,
+        unsettled_at_ms: nested_ms(&t.unsettled_at),
+        created_at_ms: parse_iso_ms(&t.created_at).unwrap_or(0),
+        snoozed_at_ms: nested_ms(&t.snoozed_at),
+        pin_order_key: nested_str(&t.pin_order_key),
+        active_order_key: nested_str(&t.active_order_key),
+        // `canMarkLatestRunUnread`: the latest run's status is the shell's.
+        latest_run_stopped: matches!(
+            t.status,
+            OrchestrationV2ShellThreadStatus::Interrupted | OrchestrationV2ShellThreadStatus::Cancelled
+        ),
+        environment_id: meta.environment_id.clone(),
         environment_label: if meta.environment_label.is_empty() {
             "Local".to_owned()
         } else {

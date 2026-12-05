@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use futures_channel::mpsc;
 use futures_util::{FutureExt, StreamExt, select_biased};
-use t3_kernel::{Intent, Model, ThreadId};
+use t3_kernel::{Intent, Model, ThreadId, ThreadSearchResults};
 use t3_wire::support::Empty;
 use t3_wire::types::{
     OrchestrationV2ShellStreamItem, OrchestrationV2SubscribeShellInput,
@@ -24,6 +24,10 @@ use t3_wire::{
 };
 
 use crate::commands::intent_to_command;
+use crate::platform::{now_unix_ms, sleep, spawn_runtime_loop};
+use crate::session_work::{
+    CommandQueue, PendingSearch, SEARCH_DEBOUNCE_MS, normalize_search_query, run_search,
+};
 use crate::vcs_stream::{VcsStream, sync_vcs_stream};
 use crate::project::{
     CwdIndex, ProjectionMeta, apply_server_config, apply_shell_item, apply_thread_item,
@@ -55,6 +59,8 @@ pub type WakeFn = Arc<dyn Fn() + Send + Sync>;
 enum RuntimeCmd {
     SelectThread(Option<ThreadId>),
     SendIntent(Intent),
+    /// The sidebar search's query changed.
+    SearchThreads(String),
     Wakeup,
     Retry,
     Disconnect,
@@ -70,6 +76,8 @@ enum RuntimeUpdate {
         thread_id: ThreadId,
         item: Box<OrchestrationV2ThreadStreamItem>,
     },
+    /// The server's message matches for a sidebar search.
+    ThreadSearch(ThreadSearchResults),
     /// A `subscribeVcsStatus` event for `thread_id`'s folder.
     Vcs {
         thread_id: ThreadId,
@@ -162,6 +170,12 @@ impl RuntimeHandle {
         let _ = self.cmd_tx.unbounded_send(RuntimeCmd::SendIntent(intent));
     }
 
+    /// The sidebar search's query: after a 120 ms pause the server is asked for message matches,
+    /// which arrive in `Model::thread_search`.
+    pub fn search_threads(&self, query: String) {
+        let _ = self.cmd_tx.unbounded_send(RuntimeCmd::SearchThreads(query));
+    }
+
     pub fn wake(&self) {
         let _ = self.cmd_tx.unbounded_send(RuntimeCmd::Wakeup);
     }
@@ -203,6 +217,10 @@ impl RuntimeHandle {
                 RuntimeUpdate::PhaseChanged | RuntimeUpdate::Clock => {
                     changed = true;
                 }
+                RuntimeUpdate::ThreadSearch(results) => {
+                    model.thread_search = Some(results);
+                    changed = true;
+                }
                 RuntimeUpdate::ServerConfig(cfg) => {
                     apply_server_config(model, &mut meta, &cfg);
                     changed = true;
@@ -242,6 +260,9 @@ async fn run_supervisor_loop(
     let mut selected_thread: Option<ThreadId> = None;
     let mut meta = ProjectionMeta::default();
     let mut active_session: Option<(u64, RpcSession)> = None;
+    // Commands go out one at a time on the session they were queued on.
+    let mut command_queue: Option<CommandQueue> = None;
+    let mut pending_search: Option<PendingSearch> = None;
     let mut shell_stream: Option<RpcStream<rpc::OrchestrationSubscribeShell>> = None;
     let mut thread_stream: Option<(ThreadId, RpcStream<rpc::OrchestrationSubscribeThread>)> = None;
     // The selected thread's checkout status, on the folder `cwds` says it runs in.
@@ -273,6 +294,7 @@ async fn run_supervisor_loop(
     loop {
         if active_session.is_none() {
             vcs_stream = None;
+            command_queue = None;
         } else if let Some((_, session)) = &active_session {
             sync_vcs_stream(session, &cwds, selected_thread.as_ref(), &mut vcs_stream).await;
         }
@@ -291,6 +313,7 @@ async fn run_supervisor_loop(
                     let mut scratch = Model::default();
                     apply_server_config(&mut scratch, &mut meta, &server_cfg);
                     upd_tx.send(RuntimeUpdate::ServerConfig(Box::new(server_cfg)));
+                    command_queue = Some(CommandQueue::start(session.clone()));
                     active_session = Some((generation, session.clone()));
                     shell_stream = Some(shell);
                     if let Some(tid) = selected_thread.clone() {
@@ -325,6 +348,7 @@ async fn run_supervisor_loop(
             Vcs(Option<Result<VcsStatusStreamEvent, t3_wire::RpcError<t3_wire::types::SubscribeVcsStatusError>>>),
             RetryFired,
             Clock,
+            Search,
         }
 
         // Upstream's working timer ticks once a second (`tickTextContent`); nothing ticks while
@@ -335,11 +359,21 @@ async fn run_supervisor_loop(
         let now = now_unix_ms();
         next_tick_ms = turn_running.then(|| next_tick_ms.unwrap_or(now + 1_000));
         let clock_delay = next_tick_ms.map(|at| Duration::from_millis((at - now).max(0) as u64));
+        let search_delay = pending_search
+            .as_ref()
+            .map(|p| Duration::from_millis((p.due_ms - now).max(0) as u64));
 
         let tick = {
             let delay = retry_delay;
             let clock_fut = async move {
                 match clock_delay {
+                    Some(d) => sleep(d).await,
+                    None => futures_util::future::pending::<()>().await,
+                }
+            }
+            .fuse();
+            let search_fut = async move {
+                match search_delay {
                     Some(d) => sleep(d).await,
                     None => futures_util::future::pending::<()>().await,
                 }
@@ -375,7 +409,14 @@ async fn run_supervisor_loop(
             }
             .fuse();
 
-            futures_util::pin_mut!(retry_fut, clock_fut, shell_next, thread_next, vcs_next);
+            futures_util::pin_mut!(
+                retry_fut,
+                clock_fut,
+                search_fut,
+                shell_next,
+                thread_next,
+                vcs_next
+            );
 
             select_biased! {
                 cmd = cmd_rx.next().fuse() => LoopTick::Cmd(cmd),
@@ -384,6 +425,7 @@ async fn run_supervisor_loop(
                 item = vcs_next => LoopTick::Vcs(item),
                 _ = retry_fut => LoopTick::RetryFired,
                 _ = clock_fut => LoopTick::Clock,
+                _ = search_fut => LoopTick::Search,
             }
         };
 
@@ -397,16 +439,21 @@ async fn run_supervisor_loop(
                     }
                 }
                 Some(RuntimeCmd::SendIntent(intent)) => {
-                    if let Some((_, session)) = &active_session {
+                    if let Some(queue) = &command_queue {
                         let active_run = match &intent {
                             Intent::StopTurn(tid) => meta.active_runs.get(&tid.0).map(String::as_str),
                             _ => None,
                         };
                         if let Some(command) = intent_to_command(&intent, active_run, None) {
-                            let session = session.clone();
-                            spawn_command(session, command);
+                            queue.push(command);
                         }
                     }
+                }
+                Some(RuntimeCmd::SearchThreads(query)) => {
+                    pending_search = Some(PendingSearch {
+                        query: normalize_search_query(&query),
+                        due_ms: now_unix_ms() + SEARCH_DEBOUNCE_MS,
+                    });
                 }
                 Some(RuntimeCmd::Wakeup) => {
                     let effects = step(&mut state, Event::Wakeup);
@@ -525,6 +572,16 @@ async fn run_supervisor_loop(
                     }
                 }
             },
+            LoopTick::Search => {
+                if let Some(search) = pending_search.take() {
+                    let sink = upd_tx.clone();
+                    run_search(
+                        active_session.as_ref().map(|(_, session)| session),
+                        search.query,
+                        move |results| sink.send(RuntimeUpdate::ThreadSearch(results)),
+                    );
+                }
+            }
             LoopTick::Clock => {
                 next_tick_ms = None;
                 upd_tx.send(RuntimeUpdate::Clock);
@@ -663,97 +720,4 @@ fn classify_session_error(err: &SessionError) -> FailureKind {
 
 fn pseudo_jitter() -> f64 {
     ((now_unix_ms() as u64) % 1000) as f64 / 1000.0
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn spawn_command(session: RpcSession, command: t3_wire::types::OrchestrationV2Command) {
-    tokio::spawn(async move {
-        let _ = session
-            .call::<rpc::OrchestrationDispatchCommand>(&command)
-            .await;
-    });
-}
-
-#[cfg(target_arch = "wasm32")]
-fn spawn_command(session: RpcSession, command: t3_wire::types::OrchestrationV2Command) {
-    wasm_bindgen_futures::spawn_local(async move {
-        let _ = session
-            .call::<rpc::OrchestrationDispatchCommand>(&command)
-            .await;
-    });
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn spawn_runtime_loop<F>(fut: F)
-where
-    F: std::future::Future<Output = ()> + Send + 'static,
-{
-    if let Ok(handle) = tokio::runtime::Handle::try_current() {
-        handle.spawn(fut);
-    } else {
-        std::thread::Builder::new()
-            .name("t3-runtime".into())
-            .spawn(move || {
-                if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                {
-                    rt.block_on(fut);
-                }
-            })
-            .expect("spawn t3-runtime thread");
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn spawn_runtime_loop<F>(fut: F)
-where
-    F: std::future::Future<Output = ()> + 'static,
-{
-    wasm_bindgen_futures::spawn_local(fut);
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-async fn sleep(duration: Duration) {
-    tokio::time::sleep(duration).await;
-}
-
-#[cfg(target_arch = "wasm32")]
-async fn sleep(duration: Duration) {
-    use std::cell::RefCell;
-    use std::rc::Rc;
-    use wasm_bindgen::JsCast;
-    use wasm_bindgen::prelude::Closure;
-
-    let millis = duration.as_millis().min(i32::MAX as u128) as i32;
-    let Some(win) = web_sys::window() else {
-        return;
-    };
-    let (tx, rx) = futures_channel::oneshot::channel::<()>();
-    let tx = Rc::new(RefCell::new(Some(tx)));
-    let cb = Closure::once(move || {
-        if let Some(tx) = tx.borrow_mut().take() {
-            let _ = tx.send(());
-        }
-    });
-    if win
-        .set_timeout_with_callback_and_timeout_and_arguments_0(cb.as_ref().unchecked_ref(), millis)
-        .is_ok()
-    {
-        let _ = rx.await;
-    }
-    drop(cb);
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn now_unix_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn now_unix_ms() -> i64 {
-    js_sys::Date::now() as i64
 }
