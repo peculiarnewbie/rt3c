@@ -26,8 +26,6 @@
 //!
 //! [`SystemTheme`] makes `ThemeMode::System` follow the OS appearance.
 
-use std::cell::Cell;
-
 use rune::{Tx, Waker};
 use t3_kernel::{AppState, Intent, Model, Route, ThemeMode, ThreadActionOutcome};
 use t3_runtime::{Auth, DpopKeyPair, RuntimeConfig, RuntimeHandle};
@@ -40,29 +38,25 @@ struct LiveSlot {
     handle: Option<RuntimeHandle>,
 }
 
-/// `AppSpec::setup`: keeps Rune's waker so live server updates and OS appearance changes wake
-/// an idle window.
+/// `AppSpec::setup`: keeps Rune's waker so live server updates wake an idle window.
 pub fn setup(s: &mut AppState, wake: Waker) {
-    s.slots.get_mut::<SystemTheme>().waker = Some(wake.clone());
     s.slots.get_mut::<LiveSlot>().waker = Some(wake);
 }
 
 /// `ThemeMode::System` following the OS appearance, as upstream's `useTheme` follows
 /// `prefers-color-scheme` (a new user's theme is `"system"`).
 ///
-/// Rune reports the OS appearance only to the view ([`rune::Cx::system_dark`]) and re-runs the
-/// view when it changes, so the shell's view hands what it sees to [`observe_system_dark`],
-/// which wakes the window only when that would change `s.dark`; the next `poll` applies it
-/// ([`apply_system_theme`]). An idle window stays idle: nothing redraws until the OS flips.
+/// `poll` runs before the view on every frame and reads the OS appearance from
+/// [`Tx::system_dark`], so the first frame already draws in it (no dark flash on a light
+/// desktop), and an OS flip redraws the window, which polls again. An idle window stays idle.
 #[derive(Default)]
 pub(crate) struct SystemTheme {
-    /// The OS appearance the view last saw; `None` before the first view.
-    seen: Cell<Option<bool>>,
+    /// The OS appearance `poll` last saw; `None` before the first frame.
+    seen: Option<bool>,
     /// The `s.dark` that the theme code last set (the initial state's to begin with). When
     /// `s.dark` differs, something else chose it (a `--scene` that sets the light or dark
     /// palette itself), and System leaves that choice alone, so scenes stay deterministic.
     applied: bool,
-    waker: Option<Waker>,
 }
 
 /// Records `s.dark` as the theme code's own choice; [`crate::app`]'s initial state calls it.
@@ -70,30 +64,11 @@ pub(crate) fn init_theme(s: &mut AppState) {
     s.slots.get_mut::<SystemTheme>().applied = s.dark;
 }
 
-/// What the view saw of the OS appearance. Wakes `poll` when System should switch palettes.
-pub(crate) fn observe_system_dark(s: &AppState, system_dark: bool) {
-    let Some(slot) = s.slots.get::<SystemTheme>() else {
-        return;
-    };
-    if slot.seen.replace(Some(system_dark)) == Some(system_dark) {
-        return;
-    }
-    let follows = s.theme == ThemeMode::System && s.dark == slot.applied;
-    if follows
-        && s.dark != system_dark
-        && let Some(wake) = &slot.waker
-    {
-        wake();
-    }
-}
-
-/// Switches `s.dark` to the OS appearance the view last saw, under `ThemeMode::System`.
-fn apply_system_theme(s: &mut AppState) -> bool {
+/// Switches `s.dark` to the OS appearance under `ThemeMode::System`; true when it changed.
+fn apply_system_theme(s: &mut AppState, system_dark: bool) -> bool {
     let theme = s.theme;
     let slot = s.slots.get_mut::<SystemTheme>();
-    let Some(system_dark) = slot.seen.get() else {
-        return false;
-    };
+    slot.seen = Some(system_dark);
     if theme != ThemeMode::System || s.dark != slot.applied || s.dark == system_dark {
         return false;
     }
@@ -103,13 +78,13 @@ fn apply_system_theme(s: &mut AppState) -> bool {
 }
 
 /// `Intent::SetTheme`: Light and Dark force the palette; System takes the OS appearance (or
-/// keeps the current palette until the view has seen it).
+/// keeps the current palette before the first frame has seen it).
 fn set_theme(s: &mut AppState, mode: ThemeMode) {
     let slot = s.slots.get_mut::<SystemTheme>();
     let dark = match mode {
         ThemeMode::Light => false,
         ThemeMode::Dark => true,
-        ThemeMode::System => slot.seen.get().unwrap_or(s.dark),
+        ThemeMode::System => slot.seen.unwrap_or(s.dark),
     };
     slot.applied = dark;
     s.theme = mode;
@@ -191,7 +166,7 @@ fn read_env_config() -> Option<RuntimeConfig> {
 
 pub fn poll(s: &mut AppState, _now: f64, tx: &mut Tx) -> bool {
     let mut dirty = ensure_live_handle(s);
-    dirty |= apply_system_theme(s);
+    dirty |= apply_system_theme(s, tx.system_dark());
 
     // Drain any server updates that arrived since the last frame.
     let live_changed = s
@@ -340,84 +315,71 @@ fn set_right_panel_open(s: &mut AppState, open: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
-    /// The start state with a counting waker, as `init` and `setup` leave it.
-    fn started(dark: bool) -> (AppState, Arc<AtomicUsize>) {
+    /// The start state as `init` leaves it.
+    fn started(dark: bool) -> AppState {
         let mut s = AppState {
             dark,
             ..AppState::default()
         };
         init_theme(&mut s);
-        let wakes = Arc::new(AtomicUsize::new(0));
-        let counter = wakes.clone();
-        s.slots.get_mut::<SystemTheme>().waker = Some(Arc::new(move || {
-            counter.fetch_add(1, Ordering::SeqCst);
-        }));
-        (s, wakes)
+        s
     }
 
-    /// One Rune frame: `poll` first, then the view reading `Cx::system_dark`.
+    /// One Rune frame's `poll`, with the OS appearance its `Tx` reports.
     fn frame(s: &mut AppState, system_dark: bool) -> bool {
-        let dirty = apply_system_theme(s);
-        observe_system_dark(s, system_dark);
-        dirty
+        apply_system_theme(s, system_dark)
+    }
+
+    #[test]
+    fn the_first_frame_already_has_the_os_appearance() {
+        // `init` starts dark; a light desktop switches it before the first view draws.
+        let mut s = started(true);
+        assert_eq!(s.theme, ThemeMode::System);
+        assert!(frame(&mut s, false));
+        assert!(!s.dark);
     }
 
     #[test]
     fn system_follows_the_os_both_ways_while_running() {
-        let (mut s, wakes) = started(true);
-        assert_eq!(s.theme, ThemeMode::System);
-        // A dark OS: nothing to change, nothing woken.
+        let mut s = started(true);
+        // A dark OS: nothing to change.
         assert!(!frame(&mut s, true));
-        assert_eq!(wakes.load(Ordering::SeqCst), 0);
-        // The OS turns light: the view sees it and wakes; the next poll switches the palette.
-        assert!(!frame(&mut s, false));
-        assert_eq!(wakes.load(Ordering::SeqCst), 1);
+        // The OS turns light: the next poll switches the palette.
         assert!(frame(&mut s, false));
         assert!(!s.dark);
-        // Idle: further frames change nothing and wake nothing.
+        // Idle: further frames change nothing.
         assert!(!frame(&mut s, false));
-        assert_eq!(wakes.load(Ordering::SeqCst), 1);
         // And back to dark.
-        frame(&mut s, true);
         assert!(frame(&mut s, true));
         assert!(s.dark);
-        assert_eq!(wakes.load(Ordering::SeqCst), 2);
     }
 
     #[test]
     fn light_and_dark_force_the_palette_and_system_takes_the_os_again() {
-        let (mut s, wakes) = started(true);
-        frame(&mut s, false);
+        let mut s = started(true);
         frame(&mut s, false);
         assert!(!s.dark);
         set_theme(&mut s, ThemeMode::Dark);
         assert!(s.dark);
         // The OS flipping under a forced mode changes nothing.
-        frame(&mut s, true);
-        frame(&mut s, false);
+        assert!(!frame(&mut s, true));
         assert!(!frame(&mut s, false));
         assert!(s.dark);
         set_theme(&mut s, ThemeMode::Light);
-        frame(&mut s, true);
         assert!(!frame(&mut s, true));
         assert!(!s.dark);
         // Picking System again takes the OS appearance at once.
         set_theme(&mut s, ThemeMode::System);
         assert!(s.dark);
-        assert_eq!(wakes.load(Ordering::SeqCst), 1);
     }
 
     #[test]
     fn a_scene_that_sets_the_palette_keeps_it() {
         // `--scene light` sets `s.dark = false` after `init`, under the default System mode.
-        let (mut s, wakes) = started(true);
+        let mut s = started(true);
         s.dark = false;
-        frame(&mut s, true);
         assert!(!frame(&mut s, true));
         assert!(!s.dark);
-        assert_eq!(wakes.load(Ordering::SeqCst), 0);
     }
 }

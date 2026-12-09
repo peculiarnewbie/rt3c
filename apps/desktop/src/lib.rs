@@ -12,8 +12,9 @@ pub(crate) fn features() -> &'static [Feature] {
     t3_kernel::registry()
 }
 
-/// The start state. The theme is upstream's default for a new user, `"system"`; `dark` is the
-/// palette until the first view reports the OS appearance (see `intents::SystemTheme`).
+/// The start state. The theme is upstream's default for a new user, `"system"`; the first
+/// frame's `poll` swaps `dark` for the OS appearance before anything draws
+/// (see `intents::SystemTheme`).
 fn init() -> AppState {
     let mut s = AppState {
         model: t3_kernel::fixture::sample_model(),
