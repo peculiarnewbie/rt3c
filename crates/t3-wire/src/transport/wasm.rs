@@ -10,7 +10,7 @@ use futures_util::StreamExt;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{CloseEvent, ErrorEvent, Headers, MessageEvent, Request, RequestCredentials, RequestInit, Response, WebSocket};
+use web_sys::{CloseEvent, Event, Headers, MessageEvent, Request, RequestCredentials, RequestInit, Response, WebSocket};
 
 use crate::error::SessionError;
 use crate::transport::{HttpResponse, WsConnection, WsInbound, WsOutbound};
@@ -31,7 +31,10 @@ pub async fn http_post(
     let win = window()?;
     let init = RequestInit::new();
     init.set_method("POST");
-    init.set_credentials(RequestCredentials::Include);
+    // Auth goes in headers (bearer, DPoP), never cookies. `same-origin` still sends the page's
+    // cookies to its own server, and lets a page on another origin (T3 Code desktop's
+    // `t3code://app`) call a server whose CORS allows any origin without credentials.
+    init.set_credentials(RequestCredentials::SameOrigin);
 
     let js_headers = Headers::new().map_err(|e| SessionError::Transport(js_err(e)))?;
     for (k, v) in headers {
@@ -90,18 +93,15 @@ pub async fn connect_ws(url: &str, open_timeout: Duration) -> Result<WsConnectio
 
     let in_tx_err = in_tx.clone();
     let open_tx_err = Rc::clone(&open_tx);
-    let onerror = Closure::wrap(Box::new(move |ev: ErrorEvent| {
-        let msg = ev.message();
-        let detail = if msg.is_empty() {
-            "WebSocket error".to_owned()
-        } else {
-            msg
-        };
+    // A WebSocket's `error` is a plain `Event` with no detail (browsers hide the reason); the
+    // close that follows carries the code.
+    let onerror = Closure::wrap(Box::new(move |_: Event| {
+        let detail = "WebSocket error".to_owned();
         if let Some(tx) = open_tx_err.borrow_mut().take() {
             let _ = tx.send(Err(SessionError::Transport(detail.clone())));
         }
         let _ = in_tx_err.unbounded_send(WsInbound::Error(detail));
-    }) as Box<dyn FnMut(ErrorEvent)>);
+    }) as Box<dyn FnMut(Event)>);
 
     let in_tx_close = in_tx.clone();
     let open_tx_close = Rc::clone(&open_tx);
@@ -176,19 +176,32 @@ pub async fn sleep(duration: Duration) {
         return;
     };
     let (tx, rx) = oneshot::channel::<()>();
-    let tx = Rc::new(RefCell::new(Some(tx)));
     let cb = Closure::once(move || {
-        if let Some(tx) = tx.borrow_mut().take() {
-            let _ = tx.send(());
-        }
+        let _ = tx.send(());
     });
-    if win
-        .set_timeout_with_callback_and_timeout_and_arguments_0(cb.as_ref().unchecked_ref(), millis)
-        .is_ok()
-    {
-        let _ = rx.await;
+    let Ok(handle) =
+        win.set_timeout_with_callback_and_timeout_and_arguments_0(cb.as_ref().unchecked_ref(), millis)
+    else {
+        return;
+    };
+    let _timer = PendingTimeout { win, handle, _cb: cb };
+    let _ = rx.await;
+}
+
+/// A `setTimeout` that is cancelled when dropped. A `sleep` dropped early (a `select` whose
+/// other side won, such as the open timeout racing a handshake) must clear its timer: a timer
+/// that fires after its closure is freed throws "closure invoked recursively or after being
+/// dropped".
+struct PendingTimeout {
+    win: web_sys::Window,
+    handle: i32,
+    _cb: Closure<dyn FnMut()>,
+}
+
+impl Drop for PendingTimeout {
+    fn drop(&mut self) {
+        self.win.clear_timeout_with_handle(self.handle);
     }
-    drop(cb);
 }
 
 pub fn spawn_session_task<F>(fut: F)

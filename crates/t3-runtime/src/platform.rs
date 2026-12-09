@@ -39,29 +39,37 @@ pub(crate) async fn sleep(duration: Duration) {
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) async fn sleep(duration: Duration) {
-    use std::cell::RefCell;
-    use std::rc::Rc;
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::Closure;
+
+    /// Clears the timer when the sleep is dropped early (a lost `select`): a `setTimeout` that
+    /// fires after its closure is freed throws "closure invoked … after being dropped".
+    struct PendingTimeout {
+        win: web_sys::Window,
+        handle: i32,
+        _cb: Closure<dyn FnMut()>,
+    }
+    impl Drop for PendingTimeout {
+        fn drop(&mut self) {
+            self.win.clear_timeout_with_handle(self.handle);
+        }
+    }
 
     let millis = duration.as_millis().min(i32::MAX as u128) as i32;
     let Some(win) = web_sys::window() else {
         return;
     };
     let (tx, rx) = futures_channel::oneshot::channel::<()>();
-    let tx = Rc::new(RefCell::new(Some(tx)));
     let cb = Closure::once(move || {
-        if let Some(tx) = tx.borrow_mut().take() {
-            let _ = tx.send(());
-        }
+        let _ = tx.send(());
     });
-    if win
-        .set_timeout_with_callback_and_timeout_and_arguments_0(cb.as_ref().unchecked_ref(), millis)
-        .is_ok()
-    {
-        let _ = rx.await;
-    }
-    drop(cb);
+    let Ok(handle) =
+        win.set_timeout_with_callback_and_timeout_and_arguments_0(cb.as_ref().unchecked_ref(), millis)
+    else {
+        return;
+    };
+    let _timer = PendingTimeout { win, handle, _cb: cb };
+    let _ = rx.await;
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -35,6 +35,8 @@ t3-feature-timeline-messages = { path = "../../features/timeline-messages" }
 # features end
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = ["Location", "UrlSearchParams", "Window"] }
 
 [lints]
