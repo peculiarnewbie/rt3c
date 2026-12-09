@@ -1,0 +1,108 @@
+From f145f42c2a81bb6b5ea757d0eb14d1148f08f513 Mon Sep 17 00:00:00 2001
+From: bolt <bolt@localhost>
+Date: Wed, 9 Dec 2026 07:38:15 +0700
+Subject: [PATCH] feat(rune): Tx::system_dark for poll and handlers
+
+Copy the window's Env::system_dark into each Tx, as Tx::scale copies its scale,
+so an app that resolves 'follow the system' into its model can apply it in poll,
+before the first frame's view.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/rune/src/el/tx.rs               | 13 +++++++++
+ crates/rune/src/el/tx/tests.rs         | 37 ++++++++++++++++++++++++++
+ crates/rune/src/runtime/frame/latch.rs |  2 +-
+ 3 files changed, 51 insertions(+), 1 deletion(-)
+
+diff --git a/crates/rune/src/el/tx.rs b/crates/rune/src/el/tx.rs
+index 46bfc175f..ea45ac5f0 100644
+--- a/crates/rune/src/el/tx.rs
++++ b/crates/rune/src/el/tx.rs
+@@ -175,6 +175,10 @@ pub struct Tx {
+     pub(crate) t: f64,
+     /// `Tx::scale` (0 when unset on `Tx::default()`, which reads as 1.0).
+     pub(crate) scale: f32,
++    /// `Tx::system_dark` (`None` on `Tx::default()`, which reads as [`Env::default`]'s).
++    ///
++    /// [`Env::default`]: crate::Env
++    pub(crate) system_dark: Option<bool>,
+     /// Requests few handlers make, boxed the first time one is asked for ([`Tx::cold_mut`]).
+     /// `None` on `Tx::default()`, and on the `Tx` the runtime hands a handler unless a motion or
+     /// tooling trace is attached (its trace calls live here).
+@@ -389,6 +393,15 @@ impl Tx {
+         if self.scale.is_finite() && self.scale > 0.0 { self.scale } else { 1.0 }
+     }
+ 
++    /// Whether the OS asks for dark appearance, as [`Cx::system_dark`](crate::Cx::system_dark)
++    /// reports it to the view, when this handler or `poll` runs. An app whose model holds its
++    /// theme (a "follow the system" setting resolved into state the view reads) can apply it in
++    /// `poll`, which runs before the view on every frame, so the first frame already draws in
++    /// the OS's appearance. `true` for a `Tx` no runtime made, as `Env::default()`.
++    pub fn system_dark(&self) -> bool {
++        self.system_dark.unwrap_or(crate::Env::default().system_dark)
++    }
++
+     /// The wait from `clock` to `due`, for a deadline a handler asked for: `None` when `due` is
+     /// infinite or NaN (it never wakes), and a year for a finite deadline past `Duration`'s
+     /// range, so a computed deadline can't panic in the app's handler.
+diff --git a/crates/rune/src/el/tx/tests.rs b/crates/rune/src/el/tx/tests.rs
+index 73f552fbb..37081e602 100644
+--- a/crates/rune/src/el/tx/tests.rs
++++ b/crates/rune/src/el/tx/tests.rs
+@@ -299,3 +299,40 @@ fn default_tx_window_flags() {
+     assert!(!tx.window_maximized());
+     assert_eq!(tx.window_key(), None);
+ }
++
++/// A standalone `Tx::default()` reads `Env::default()`'s appearance, as `Tx::scale` reads its
++/// scale.
++#[test]
++fn default_tx_system_dark_is_env_default() {
++    assert_eq!(Tx::default().system_dark(), crate::Env::default().system_dark);
++    assert!(!Tx { system_dark: Some(false), ..Tx::default() }.system_dark());
++}
++
++/// `poll` sees the window's appearance before the view runs, on the first frame and after the
++/// OS flips it, so a model that resolves "follow the system" in `poll` draws its first frame in
++/// the OS's appearance.
++#[test]
++fn poll_sees_the_system_appearance_before_the_view() {
++    use crate::runtime::{Cx, Env, Runtime};
++    #[derive(Default)]
++    struct Themed { dark: Option<bool> }
++    fn view(s: &Themed, cx: &mut Cx<Themed>) -> crate::El {
++        // The view can't write state: it records what it saw here.
++        DRAWN.with(|d| d.borrow_mut().push((s.dark, cx.system_dark())));
++        crate::el().key("root").size(10.0, 10.0)
++    }
++    thread_local! { static DRAWN: std::cell::RefCell<Vec<(Option<bool>, bool)>> = const { std::cell::RefCell::new(Vec::new()) }; }
++    let mut rt = Runtime::new(Themed::default(), view, (100.0, 100.0), Env { system_dark: false, scale: 1.0 });
++    rt.poll = Some(|s: &mut Themed, _, tx: &mut Tx| {
++        let dark = Some(tx.system_dark());
++        let changed = s.dark != dark;
++        s.dark = dark;
++        changed
++    });
++    rt.frame(0.0);
++    rt.set_system_dark(true);
++    rt.frame(1.0 / 60.0);
++    let drawn = DRAWN.with(|d| d.borrow().clone());
++    assert_eq!(drawn.first(), Some(&(Some(false), false)), "the first view already has poll's light");
++    assert_eq!(drawn.last(), Some(&(Some(true), true)), "an OS flip reaches poll before the view");
++}
+diff --git a/crates/rune/src/runtime/frame/latch.rs b/crates/rune/src/runtime/frame/latch.rs
+index 2be58cbb3..be38e1931 100644
+--- a/crates/rune/src/runtime/frame/latch.rs
++++ b/crates/rune/src/runtime/frame/latch.rs
+@@ -345,7 +345,7 @@ impl RuntimeCore {
+     pub(in crate::runtime) fn transaction(&self, app: &dyn ViewDriver) -> Tx {
+         let (selection, virtual_selection) = self.selection_state_snapshot(app);
+         let mut tx = Tx { mods: self.kbd.held_mods, key_modifier_state: self.kbd.key_modifier_state, selection,
+-            input_time: crate::input::time::current(), clock: self.polled_at(), t: self.t, scale: self.env.scale, focus_visible: self.kbd.focus.keyboard(), keyboard_focus_only: self.commit.defaults.keyboard_focus_only, keyboard_cues_latched: self.kbd.access_keys.cues_latched(),
++            input_time: crate::input::time::current(), clock: self.polled_at(), t: self.t, scale: self.env.scale, system_dark: Some(self.env.system_dark), focus_visible: self.kbd.focus.keyboard(), keyboard_focus_only: self.commit.defaults.keyboard_focus_only, keyboard_cues_latched: self.kbd.access_keys.cues_latched(),
+             hover: self.hover_snapshot(),
+             assistive: self.host.a11y.is_some() || cfg!(target_arch = "wasm32"), window_hidden: !self.live_visible(), window_key: self.host.window_key.clone(), window_maximized: self.host.maximized, pointer_mode: self.pointer_mode(), raw_pointer: self.share_raw_pointer(), ..Tx::default() };
+         self.refresh_tx_focus(&mut tx);
+-- 
+2.56.1
+
