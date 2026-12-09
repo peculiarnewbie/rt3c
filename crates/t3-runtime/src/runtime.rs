@@ -343,9 +343,9 @@ async fn run_supervisor_loop(
 
         enum LoopTick {
             Cmd(Option<RuntimeCmd>),
-            Shell(Option<Result<OrchestrationV2ShellStreamItem, t3_wire::RpcError<t3_wire::types::OrchestrationSubscribeShellError>>>),
-            Thread(Option<(ThreadId, Option<Result<OrchestrationV2ThreadStreamItem, t3_wire::RpcError<t3_wire::types::OrchestrationSubscribeThreadError>>>)>),
-            Vcs(Option<Result<VcsStatusStreamEvent, t3_wire::RpcError<t3_wire::types::SubscribeVcsStatusError>>>),
+            Shell(Option<Result<OrchestrationV2ShellStreamItem, t3_wire::RpcError<serde_json::Value>>>),
+            Thread(Option<(ThreadId, Option<Result<OrchestrationV2ThreadStreamItem, t3_wire::RpcError<serde_json::Value>>>)>),
+            Vcs(Option<Result<VcsStatusStreamEvent, t3_wire::RpcError<serde_json::Value>>>),
             RetryFired,
             Clock,
             Search,

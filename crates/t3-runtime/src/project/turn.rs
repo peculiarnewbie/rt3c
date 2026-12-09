@@ -35,15 +35,16 @@ fn run_work_started_at_ms(run: &Value) -> Option<i64> {
 /// no turn start either way.)
 pub(super) fn shell_turn_started_at_ms(t: &OrchestrationV2ThreadShell) -> Option<i64> {
     let latest = t.latest_run_id.as_ref()?;
-    if let Some(activity) = &t.activity_run_started_at {
-        return activity.as_deref().and_then(parse_iso_ms);
+    if let Some(activity) = t.activity_run_started_at.as_deref() {
+        return parse_iso_ms(activity);
     }
-    let completed = t.latest_run_completed_at.as_ref().and_then(Option::as_ref);
-    if completed.is_some() || t.active_run_id.as_ref() != Some(latest) {
+    if t.latest_run_completed_at.is_some() || t.active_run_id.as_ref() != Some(latest) {
         return None;
     }
-    let iso = |at: &Option<Option<String>>| at.as_ref()?.as_deref().and_then(parse_iso_ms);
-    iso(&t.latest_run_started_at).or_else(|| iso(&t.latest_run_requested_at))
+    t.latest_run_started_at
+        .as_deref()
+        .and_then(parse_iso_ms)
+        .or_else(|| t.latest_run_requested_at.as_deref().and_then(parse_iso_ms))
 }
 
 /// From a thread snapshot: the work start of its latest live activity run, `None` when no run

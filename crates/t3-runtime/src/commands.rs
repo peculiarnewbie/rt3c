@@ -113,7 +113,7 @@ pub fn intent_to_command(
         _ => return thread_action_command(intent),
     };
 
-    serde_json::from_value::<OrchestrationV2Command>(value).ok()
+    OrchestrationV2Command::from_json(value)
 }
 
 /// Unix ms as the ISO 8601 UTC string the server's `DateTime` schema reads.
@@ -187,7 +187,7 @@ fn thread_action_command(intent: &Intent) -> Option<OrchestrationV2Command> {
         }
         _ => return None,
     };
-    serde_json::from_value::<OrchestrationV2Command>(value).ok()
+    OrchestrationV2Command::from_json(value)
 }
 
 #[cfg(test)]
@@ -205,10 +205,10 @@ mod tests {
             None,
             None,
         );
-        assert!(matches!(send, Some(OrchestrationV2Command::MessageDispatch(_))));
+        assert_eq!(send.as_ref().and_then(OrchestrationV2Command::kind), Some("message.dispatch"));
 
         let stop = intent_to_command(&Intent::StopTurn(ThreadId("t-1".into())), Some("run-1"), None);
-        assert!(matches!(stop, Some(OrchestrationV2Command::RunInterrupt(_))));
+        assert_eq!(stop.as_ref().and_then(OrchestrationV2Command::kind), Some("run.interrupt"));
 
         assert!(intent_to_command(&Intent::StopTurn(ThreadId("t-1".into())), None, None).is_none());
 
@@ -219,7 +219,7 @@ mod tests {
             None,
             None,
         );
-        assert!(matches!(new_thread, Some(OrchestrationV2Command::ThreadCreate(_))));
+        assert_eq!(new_thread.as_ref().and_then(OrchestrationV2Command::kind), Some("thread.create"));
 
         let approve = intent_to_command(
             &Intent::RespondToApproval {
@@ -230,10 +230,10 @@ mod tests {
             None,
             None,
         );
-        assert!(matches!(
-            approve,
-            Some(OrchestrationV2Command::RuntimeRequestRespond(_))
-        ));
+        assert_eq!(
+            approve.as_ref().and_then(OrchestrationV2Command::kind),
+            Some("runtime-request.respond")
+        );
     }
 
     /// The JSON a thread action sends, without the per-call `commandId`.

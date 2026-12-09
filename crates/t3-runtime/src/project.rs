@@ -15,8 +15,7 @@ use t3_kernel::{
 };
 use t3_wire::types::{
     OrchestrationProjectShell, OrchestrationV2ShellStreamItem, OrchestrationV2ShellThreadStatus,
-    OrchestrationV2ThreadShell, OrchestrationV2ThreadShellSettledOverride, ServerConfig,
-    ServerProviderState,
+    OrchestrationV2ThreadShell, ServerConfig, ServerProviderState,
 };
 
 mod checkpoints;
@@ -56,20 +55,15 @@ pub fn apply_server_config(model: &mut Model, meta: &mut ProjectionMeta, config:
         .environment
         .platform
         .machine
-        .as_ref()
-        .map(|m| m.as_str().to_owned())
-        .unwrap_or_else(|| config.environment.platform.os.as_str().to_owned());
+        .clone()
+        .unwrap_or_else(|| config.environment.platform.os.clone());
 
     let mut driver_counts: HashMap<&str, usize> = HashMap::new();
     for p in &config.providers {
         *driver_counts.entry(p.driver.as_str()).or_default() += 1;
     }
 
-    model.available_editors = config
-        .available_editors
-        .iter()
-        .map(|e| e.as_str().to_owned())
-        .collect();
+    model.available_editors = config.available_editors.clone();
 
     meta.provider_drivers.clear();
     model.providers = config
@@ -81,17 +75,16 @@ pub fn apply_server_config(model: &mut Model, meta: &mut ProjectionMeta, config:
             let status = match p.status {
                 ServerProviderState::Ready => ProviderStatus::Ready,
                 ServerProviderState::Warning => ProviderStatus::Warning,
-                ServerProviderState::Error => ProviderStatus::Error,
+                ServerProviderState::Error | ServerProviderState::Unknown => ProviderStatus::Error,
                 ServerProviderState::Disabled => ProviderStatus::Disabled,
             };
             let display_name = p
                 .display_name
-                .as_ref()
-                .and_then(|o| o.as_deref())
+                .as_deref()
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or(&p.instance_id)
                 .to_owned();
-            let status_message = p.message.as_ref().and_then(|o| o.clone());
+            let status_message = p.message.clone();
             let ready = p.enabled
                 && matches!(status, ProviderStatus::Ready | ProviderStatus::Warning)
                 && !p.models.is_empty();
@@ -103,12 +96,12 @@ pub fn apply_server_config(model: &mut Model, meta: &mut ProjectionMeta, config:
                 .map(|m| ProviderModel {
                     slug: m.slug.clone(),
                     name: m.name.clone(),
-                    short_name: m.short_name.as_ref().and_then(|o| o.clone()),
-                    sub_provider: m.sub_provider.as_ref().and_then(|o| o.clone()),
-                    is_new: m.badge.as_ref().and_then(|o| o.as_ref()).is_some(),
+                    short_name: m.short_name.clone(),
+                    sub_provider: m.sub_provider.clone(),
+                    is_new: m.badge.as_deref() == Some("new"),
                     legacy: false,
                     unavailable: false,
-                    default: m.is_default.and_then(|o| o).unwrap_or(false),
+                    default: m.is_default.unwrap_or(false),
                     favorite: false,
                 })
                 .collect();
@@ -208,8 +201,9 @@ pub fn apply_shell_item(
             meta.turn_running.remove(&ev.thread_id);
             model.threads.retain(|t| t.id != id);
         }
-        OrchestrationV2ShellStreamItem::Synchronized(_)
-        | OrchestrationV2ShellStreamItem::SnapshotRequired(_) => {}
+        OrchestrationV2ShellStreamItem::Synchronized
+        | OrchestrationV2ShellStreamItem::SnapshotRequired
+        | OrchestrationV2ShellStreamItem::Unknown(_) => {}
     }
 }
 
@@ -230,7 +224,7 @@ fn set_project_scripts(model: &mut Model, p: &OrchestrationProjectShell) {
         .map(|s| ProjectScript {
             id: s.id.clone(),
             name: s.name.clone(),
-            icon: s.icon.as_str().to_owned(),
+            icon: s.icon.clone(),
         })
         .collect();
     match model.project_scripts.iter_mut().find(|(k, _)| *k == id) {
@@ -260,28 +254,11 @@ fn record_active_run(meta: &mut ProjectionMeta, t: &OrchestrationV2ThreadShell) 
 fn thread_from_shell(t: &OrchestrationV2ThreadShell, meta: &ProjectionMeta) -> Thread {
     let status = resolve_thread_status(t);
     let updated_at_ms = parse_iso_ms(&t.updated_at).unwrap_or(0);
-    let completed_at_ms = t
-        .latest_run_completed_at
-        .as_ref()
-        .and_then(|o| o.as_deref())
-        .and_then(parse_iso_ms);
-    let pinned_at_ms = t
-        .pinned_at
-        .as_ref()
-        .and_then(|o| o.as_deref())
-        .and_then(parse_iso_ms);
-    let snoozed_until_ms = t
-        .snoozed_until
-        .as_ref()
-        .and_then(|o| o.as_deref())
-        .and_then(parse_iso_ms);
-    let settled = matches!(
-        t.settled_override,
-        Some(OrchestrationV2ThreadShellSettledOverride::Settled)
-    );
+    let completed_at_ms = t.latest_run_completed_at.as_deref().and_then(parse_iso_ms);
+    let pinned_at_ms = t.pinned_at.as_deref().and_then(parse_iso_ms);
+    let snoozed_until_ms = t.snoozed_until.as_deref().and_then(parse_iso_ms);
+    let settled = t.settled_override.as_deref() == Some("settled");
     let settled_at_ms = t.settled_at.as_deref().and_then(parse_iso_ms);
-    let nested_ms = |v: &Option<Option<String>>| v.as_ref().and_then(|o| o.as_deref()).and_then(parse_iso_ms);
-    let nested_str = |v: &Option<Option<String>>| v.as_ref().and_then(|o| o.clone());
     let driver = meta
         .provider_drivers
         .get(&t.provider_instance_id)
@@ -296,16 +273,16 @@ fn thread_from_shell(t: &OrchestrationV2ThreadShell, meta: &ProjectionMeta) -> T
         updated_at_ms,
         branch: t.branch.clone(),
         completed_at_ms,
-        last_visited_at_ms: nested_ms(&t.last_visited_at),
+        last_visited_at_ms: t.last_visited_at.as_deref().and_then(parse_iso_ms),
         pinned_at_ms,
         snoozed_until_ms,
         settled,
         settled_at_ms,
-        unsettled_at_ms: nested_ms(&t.unsettled_at),
+        unsettled_at_ms: t.unsettled_at.as_deref().and_then(parse_iso_ms),
         created_at_ms: parse_iso_ms(&t.created_at).unwrap_or(0),
-        snoozed_at_ms: nested_ms(&t.snoozed_at),
-        pin_order_key: nested_str(&t.pin_order_key),
-        active_order_key: nested_str(&t.active_order_key),
+        snoozed_at_ms: t.snoozed_at.as_deref().and_then(parse_iso_ms),
+        pin_order_key: t.pin_order_key.clone(),
+        active_order_key: t.active_order_key.clone(),
         // `canMarkLatestRunUnread`: the latest run's status is the shell's.
         latest_run_stopped: matches!(
             t.status,
@@ -339,11 +316,7 @@ fn resolve_thread_status(t: &OrchestrationV2ThreadShell) -> ThreadStatus {
             _ => ThreadStatus::Approval,
         };
     }
-    if t.pending_guest_message_count
-        .as_ref()
-        .and_then(|o| o.as_ref())
-        .is_some_and(|n| *n > 0)
-    {
+    if t.pending_guest_message_count.is_some_and(|n| n > 0) {
         return ThreadStatus::Request;
     }
     match t.status {
@@ -357,7 +330,8 @@ fn resolve_thread_status(t: &OrchestrationV2ThreadShell) -> ThreadStatus {
         | OrchestrationV2ShellThreadStatus::Completed
         | OrchestrationV2ShellThreadStatus::Interrupted
         | OrchestrationV2ShellThreadStatus::Cancelled
-        | OrchestrationV2ShellThreadStatus::RolledBack => ThreadStatus::Idle,
+        | OrchestrationV2ShellThreadStatus::RolledBack
+        | OrchestrationV2ShellThreadStatus::Unknown => ThreadStatus::Idle,
     }
 }
 

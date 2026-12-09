@@ -13,7 +13,7 @@ Replicate the default T3 Code experience: what a new user sees with default sett
 | `features/<id>/` | One screen piece each (`t3-feature-<id>`): sidebar, composer, a settings page | One card each |
 | `crates/t3-ui/` | Palette, type scale, primitives (`primitives/<name>.rs`, one per web `components/ui/<name>.tsx`) | A primitive card changes only its own file |
 | `crates/t3-kernel/` | `AppState`, `Model` (what the server said), `Intent` (what a feature asks for), `Slots`, `Region`, fixture data | Strong-tier cards only |
-| `crates/t3-wire/` | Effect RPC frames and the types generated from `contract/contract.json` | Strong-tier cards only |
+| `crates/t3-wire/` | Effect RPC frames, WebSocket/DPoP transport, and hand-written lenient wire types | Strong-tier cards only |
 | `apps/desktop/` | The shell: lays out regions, runs intents, scenes | Strong-tier cards only; its feature list is generated |
 | `apps/web/` | wasm32 entry over `apps/desktop` | Strong-tier cards only |
 | `parity/ledger.json` | The cards (generated from `parity/ledger.src.mjs`) | `scripts/cards.mjs` |

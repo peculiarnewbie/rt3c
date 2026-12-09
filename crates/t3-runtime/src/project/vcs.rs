@@ -52,8 +52,9 @@ impl CwdIndex {
             OrchestrationV2ShellStreamItem::ThreadRemoved(ev) => {
                 self.threads.remove(&ev.thread_id);
             }
-            OrchestrationV2ShellStreamItem::Synchronized(_)
-            | OrchestrationV2ShellStreamItem::SnapshotRequired(_) => {}
+            OrchestrationV2ShellStreamItem::Synchronized
+            | OrchestrationV2ShellStreamItem::SnapshotRequired
+            | OrchestrationV2ShellStreamItem::Unknown(_) => {}
         }
     }
 
@@ -75,7 +76,6 @@ fn apply_local(status: &mut GitStatus, local: &VcsStatusLocalResult) {
     status.provider_kind = local
         .source_control_provider
         .as_ref()
-        .and_then(|p| p.as_ref())
         .map(|p| p.kind.clone());
     status.has_primary_remote = local.has_primary_remote;
     status.is_default_ref = local.is_default_ref;
@@ -85,19 +85,15 @@ fn apply_local(status: &mut GitStatus, local: &VcsStatusLocalResult) {
         insertions: count(local.working_tree.insertions),
         deletions: count(local.working_tree.deletions),
     };
-    status.branch_changes = local
-        .branch_changes
-        .as_ref()
-        .and_then(|b| b.as_ref())
-        .map(|b| {
-            (
-                b.base_ref.clone(),
-                LineTotals {
-                    insertions: count(b.insertions),
-                    deletions: count(b.deletions),
-                },
-            )
-        });
+    status.branch_changes = local.branch_changes.as_ref().map(|b| {
+        (
+            b.base_ref.clone(),
+            LineTotals {
+                insertions: count(b.insertions),
+                deletions: count(b.deletions),
+            },
+        )
+    });
 }
 
 /// The remote part; `None` is `EMPTY_GIT_STATUS_REMOTE` (no upstream, nothing ahead or behind).
@@ -105,14 +101,12 @@ fn apply_remote(status: &mut GitStatus, remote: Option<&VcsStatusRemoteResult>) 
     status.has_upstream = remote.is_some_and(|r| r.has_upstream);
     status.ahead_count = remote.map_or(0, |r| count(r.ahead_count));
     status.behind_count = remote.map_or(0, |r| count(r.behind_count));
-    status.ahead_of_default_count = remote
-        .and_then(|r| r.ahead_of_default_count)
-        .flatten()
-        .map(count);
-    status.pr = remote.and_then(|r| r.pr.as_ref()).map(|pr| match pr.state {
-        VcsStatusRemoteResultPrState::Open => PrState::Open,
-        VcsStatusRemoteResultPrState::Closed => PrState::Closed,
-        VcsStatusRemoteResultPrState::Merged => PrState::Merged,
+    status.ahead_of_default_count = remote.and_then(|r| r.ahead_of_default_count).map(count);
+    status.pr = remote.and_then(|r| r.pr.as_ref()).and_then(|pr| match pr.state {
+        VcsStatusRemoteResultPrState::Open => Some(PrState::Open),
+        VcsStatusRemoteResultPrState::Closed => Some(PrState::Closed),
+        VcsStatusRemoteResultPrState::Merged => Some(PrState::Merged),
+        VcsStatusRemoteResultPrState::Unknown => None,
     });
 }
 
@@ -140,6 +134,7 @@ pub fn apply_vcs_event(current: Option<&GitStatus>, event: &VcsStatusStreamEvent
             }
             apply_remote(&mut next, ev.remote.as_ref());
         }
+        VcsStatusStreamEvent::Unknown(_) => {}
     }
     next
 }

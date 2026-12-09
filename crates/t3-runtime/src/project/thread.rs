@@ -11,7 +11,7 @@
 
 use serde_json::Value;
 use t3_kernel::{Message, MessageRole, Model};
-use t3_wire::types::{OrchestrationV2ThreadProjection, OrchestrationV2ThreadStreamItem};
+use t3_wire::types::OrchestrationV2ThreadStreamItem;
 
 use super::checkpoints::{apply_checkpoint_event, turn_diffs_from_projection};
 use super::json::{arr_at, bool_at, owned, str_at};
@@ -28,20 +28,10 @@ pub fn apply_thread_item(model: &mut Model, item: &OrchestrationV2ThreadStreamIt
             apply_thread_projection(model, &snap.projection);
         }
         OrchestrationV2ThreadStreamItem::Event(ev) => {
-            if let Ok(val) = serde_json::to_value(&ev.event) {
-                apply_domain_event_json(model, &val);
-            }
+            apply_domain_event_json(model, &ev.event);
         }
-        OrchestrationV2ThreadStreamItem::Event2(ev) => {
-            if let Some(payload) = &ev.event.payload {
-                let wrapped = serde_json::json!({
-                    "type": ev.event.r#type,
-                    "payload": payload,
-                });
-                apply_domain_event_json(model, &wrapped);
-            }
-        }
-        OrchestrationV2ThreadStreamItem::Synchronized(_) => {}
+        OrchestrationV2ThreadStreamItem::Synchronized
+        | OrchestrationV2ThreadStreamItem::Unknown(_) => {}
     }
 }
 
@@ -101,10 +91,7 @@ fn wire_message(message: &Value) -> Option<Message> {
     })
 }
 
-fn apply_thread_projection(model: &mut Model, proj: &OrchestrationV2ThreadProjection) {
-    let Ok(projection) = serde_json::to_value(proj) else {
-        return;
-    };
+fn apply_thread_projection(model: &mut Model, projection: &Value) {
     let thread = projection.get("thread").unwrap_or(&Value::Null);
     let root = workspace_root(model, thread);
     let messages = arr_at(&projection, "messages");
