@@ -130,9 +130,7 @@ fn ensure_live_handle(s: &mut AppState) -> bool {
             Some(wake) => RuntimeHandle::start_with_wake(cfg, wake),
             None => RuntimeHandle::start(cfg),
         };
-        if let Route::Thread(ref id) = s.route {
-            handle.select_thread(Some(id.clone()));
-        }
+        // Live opens on Home: the start route is the fixture's thread, which the server lacks.
         slot.handle = Some(handle);
         // Clear fixture data so the live server fills the model cleanly.
         s.model = Model::default();
@@ -176,9 +174,12 @@ fn read_env_config() -> Option<RuntimeConfig> {
 
 #[cfg(target_arch = "wasm32")]
 fn read_env_config() -> Option<RuntimeConfig> {
-    let location = web_sys::window()?.location();
+    let window = web_sys::window()?;
+    let location = window.location();
     let params = web_sys::UrlSearchParams::new_with_str(&location.search().ok()?).ok()?;
-    let server = params.get("server")?;
+    let Some(server) = params.get("server") else {
+        return desktop_bridge_config(&window);
+    };
     let server = server.trim();
     let base_url = if server.is_empty() {
         location.origin().ok()?
@@ -187,6 +188,27 @@ fn read_env_config() -> Option<RuntimeConfig> {
     };
     let auth = auth_from(params.get("token"), params.get("pairing"));
     Some(RuntimeConfig::new(base_url, auth))
+}
+
+/// Inside T3 Code's desktop app as a custom frontend (View → Use Custom Frontend…): the app
+/// serves this page at `t3code://app` and its desktop bridge supplies the local backend, as
+/// upstream's `getDesktopBootstrapCredential` and `primary/target.ts` read it: the `"primary"`
+/// entry of `desktopBridge.getLocalEnvironmentBootstraps()`, its `httpBaseUrl` and its
+/// `bootstrapToken` (a bootstrap credential, exchanged like a pairing token).
+#[cfg(target_arch = "wasm32")]
+fn desktop_bridge_config(window: &web_sys::Window) -> Option<RuntimeConfig> {
+    use js_sys::{Array, Function, Reflect};
+    use wasm_bindgen::{JsCast, JsValue};
+    let get = |obj: &JsValue, key: &str| Reflect::get(obj, &JsValue::from_str(key)).ok();
+    let bridge = get(window, "desktopBridge").filter(|b| b.is_object())?;
+    let bootstraps: Function = get(&bridge, "getLocalEnvironmentBootstraps")?.dyn_into().ok()?;
+    let entries: Array = bootstraps.call0(&bridge).ok()?.dyn_into().ok()?;
+    let primary = entries
+        .iter()
+        .find(|entry| get(entry, "id").and_then(|id| id.as_string()).as_deref() == Some("primary"))?;
+    let base_url = get(&primary, "httpBaseUrl")?.as_string()?;
+    let token = get(&primary, "bootstrapToken").and_then(|t| t.as_string());
+    Some(RuntimeConfig::new(base_url, auth_from(None, token)))
 }
 
 pub fn poll(s: &mut AppState, _now: f64, tx: &mut Tx) -> bool {
